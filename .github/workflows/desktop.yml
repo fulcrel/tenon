@@ -53,7 +53,9 @@ jobs:
         run: npm run desktop:smoke
       - name: Linux desktop startup check
         if: runner.os == 'Linux'
-        run: xvfb-run -a npm run desktop:smoke
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a npm run desktop:smoke
       - uses: actions/upload-artifact@v7
         with:
           name: Tenon-${{ matrix.artifact }}

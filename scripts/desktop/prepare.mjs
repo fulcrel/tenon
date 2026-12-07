@@ -43,7 +43,7 @@ fs.cpSync(path.join(root, 'seed'), path.join(server, 'seed'), { recursive: true 
 fs.copyFileSync(path.join(root, 'desktop', 'main.cjs'), path.join(stage, 'main.cjs'))
 fs.copyFileSync(path.join(root, 'desktop', 'seed.cjs'), path.join(server, 'seed-desktop.cjs'))
 const metadata = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: 'tenon-desktop', version: metadata.version, description: 'A local workspace for long-form fiction, grounded in real writing practice.', main: 'main.cjs', private: true }, null, 2))
+fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: 'tenon-desktop', version: metadata.version, description: 'A local workspace for long-form fiction, grounded in real writing practice.', author: metadata.author, license: metadata.license, main: 'main.cjs', private: true }, null, 2))
 if (fs.existsSync(path.join(root, 'LICENSE'))) fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'))
 if (fs.existsSync(path.join(root, 'NOTICE'))) fs.copyFileSync(path.join(root, 'NOTICE'), path.join(stage, 'NOTICE'))
 await rebuild({ buildPath: server, electronVersion: require('electron/package.json').version, arch: process.arch, onlyModules: ['better-sqlite3'], force: true })
