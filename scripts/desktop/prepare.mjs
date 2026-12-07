@@ -45,6 +45,7 @@ fs.copyFileSync(path.join(root, 'desktop', 'seed.cjs'), path.join(server, 'seed-
 const metadata = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: 'tenon-desktop', version: metadata.version, description: 'A local workspace for long-form fiction, grounded in real writing practice.', main: 'main.cjs', private: true }, null, 2))
 if (fs.existsSync(path.join(root, 'LICENSE'))) fs.copyFileSync(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'))
+if (fs.existsSync(path.join(root, 'NOTICE'))) fs.copyFileSync(path.join(root, 'NOTICE'), path.join(stage, 'NOTICE'))
 await rebuild({ buildPath: server, electronVersion: require('electron/package.json').version, arch: process.arch, onlyModules: ['better-sqlite3'], force: true })
 // Keep the rebuilt binding, its JS loader, metadata and license; omit native build intermediates.
 for (const filename of ['src', 'deps', 'bin', 'test', 'benchmark']) fs.rmSync(path.join(sqlite, filename), { recursive: true, force: true })

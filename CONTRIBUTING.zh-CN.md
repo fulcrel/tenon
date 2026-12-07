@@ -75,3 +75,7 @@ Next.js 15.5.27 的 npm 元数据仍固定依赖 PostCSS 8.4.31。因此 `packag
 
 依赖更新通过 `npm ci`、类型检查、资产初始化、构建、页面加载和 `npm audit --omit=dev` 验证；
 生产依赖审计只覆盖 npm 已知漏洞，不替代业务或真实 AI 调用验证。回滚时一同恢复 `package.json` 和 `package-lock.json`。
+
+## 贡献授权
+
+本项目采用 [AGPL-3.0-only](LICENSE) 开源（`Copyright (C) 2026 heyudev`）。提交 Pull Request 或补丁即表示你确认对所提交内容拥有合法权利，并授予项目版权人（`heyudev`）永久、不可撤销、全球范围、免版税的许可，可将你的贡献以 AGPL-3.0-only 以及其他开源或商业许可方式分发和再授权。

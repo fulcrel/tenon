@@ -63,3 +63,7 @@ Run `npm audit --omit=dev` after dependency changes. Audit covers known npm advi
 ## Issues and pull requests
 
 Explain the concrete trigger, previous/resulting behavior, scope, validation commands/results, and anything unverified. Keep unrelated refactors and formatting changes out of a focused PR. Use synthetic minimal reproductions rather than an author's manuscript. Report security vulnerabilities according to [SECURITY](SECURITY.md).
+
+## Contribution licensing
+
+Tenon is licensed under [AGPL-3.0-only](LICENSE) (`Copyright (C) 2026 heyudev`). By submitting a pull request or patch, you confirm that you have the right to contribute your changes and grant the copyright holder (`heyudev`) a perpetual, irrevocable, worldwide, royalty-free license to distribute and relicense your contribution under AGPL-3.0-only as well as under alternative open-source or commercial licenses.

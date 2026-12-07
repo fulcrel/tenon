@@ -119,4 +119,10 @@ Exports are Markdown snapshots, not an editable replacement for the structured d
 
 See [CONTRIBUTING](CONTRIBUTING.md), [SECURITY](SECURITY.md), and the repository's [engineering conventions](CLAUDE.md). Bugs and feature proposals can be submitted through [GitHub Issues](https://github.com/fulcrel/tenon/issues).
 
-The open-source license is awaiting the maintainer's decision; a `LICENSE` file has not yet been added. Bundled dependency licenses remain in the desktop server and Electron distribution.
+## License
+
+Copyright (C) 2026 heyudev. Licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`); see [NOTICE](NOTICE).
+
+- **Your writing belongs to you**: novels, outlines, worldbuilding notes, and other creative works created or stored with Tenon remain 100% owned by their authors and are not subject to the AGPLv3 license of this software.
+- **Commercial licensing**: for closed-source redistribution, commercial packaging, or proprietary hosted services outside AGPLv3, contact the copyright holder via [GitHub](https://github.com/fulcrel/tenon).
+- Bundled dependency licenses remain preserved in the desktop server and Electron distribution.

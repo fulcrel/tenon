@@ -2,6 +2,8 @@
   "name": "tenon",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "heyudev",
   "description": "Tenon — A local workspace for long-form fiction, from planning to daily drafting and completion.",
   "repository": {
     "type": "git",

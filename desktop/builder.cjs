@@ -5,7 +5,7 @@ module.exports = {
   appId: 'com.fulcrel.tenon', productName: 'Tenon',
   directories: { app: 'build/desktop', output: 'dist', buildResources: 'desktop' },
   asar: true, npmRebuild: false,
-  files: ['main.cjs', 'package.json', 'LICENSE', '!node_modules/**'],
+  files: ['main.cjs', 'package.json', 'LICENSE', 'NOTICE', '!node_modules/**'],
   // Preserve the standalone server's rebuilt native dependency; app dependency collection can replace it with the development ABI.
   afterPack: async (context) => {
     const destination = path.join(context.packager.getResourcesDir(context.appOutDir), 'server')

@@ -119,4 +119,10 @@ npm run import -- "<项目目录>" --venue qidian
 
 见 [贡献指南](CONTRIBUTING.zh-CN.md)、[安全说明](SECURITY.zh-CN.md) 和 [工程约定](CLAUDE.md)。缺陷与功能建议可在 [GitHub Issues](https://github.com/fulcrel/tenon/issues) 提交。
 
-开源许可证尚待维护者决定，目前没有 `LICENSE` 文件。桌面服务器与 Electron 发行物保留其依赖许可文件。
+## 开源许可证
+
+Copyright (C) 2026 heyudev。本项目采用 [GNU Affero General Public License v3.0 only](LICENSE)（`AGPL-3.0-only`）开源，版权声明见 [NOTICE](NOTICE)。
+
+- **作品版权归作者所有**：你使用榫创作或保存的小说、大纲、设定等全部内容归作者本人所有，不受本软件 AGPLv3 协议约束。
+- **商业授权**：如需闭源分发、打包商业发行或搭建闭源托管服务，请通过 [GitHub](https://github.com/fulcrel/tenon) 联系版权人获取商业许可。
+- 桌面服务器与 Electron 发行物继续保留其上游依赖的许可文件。

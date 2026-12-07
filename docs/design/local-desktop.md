@@ -51,3 +51,7 @@ Test routing precedence, aliases, legacy settings, invalid configurations, and t
 Run TypeScript checks, regression tests, asset initialization in an isolated database, and a production build. Check the packaged application starts, serves pages, writes only to the test application-data directory, and shuts down its server. Inspect artifact contents for excluded private files. Treat macOS, Windows, and Linux builds separately; a local build does not establish that the other installers work.
 
 Rollback objects are the model-routing files and callers, settings UI, desktop sources, build scripts/workflows, `next.config.ts`, and package manifests. Existing global model settings remain usable by the previous version; it ignores the new routing setting. Desktop data must remain outside the installation directory so replacing or removing the application does not delete a book.
+
+## License update
+
+Tenon subsequently adopted `AGPL-3.0-only` (`LICENSE`, `NOTICE`, `Copyright (C) 2026 heyudev`). Public release publication still requires signing credentials and per-platform installer validation.
