@@ -1,0 +1,33 @@
+name: 缺陷报告
+description: 报告运行或创作流程中的问题
+body:
+  - type: markdown
+    attributes:
+      value: 请勿附上小说正文、数据库、API key 或私人路径。安全漏洞请按 SECURITY.md 私密报告。
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 操作系统、Node.js 版本、仓库 commit、开发或生产模式；若涉及 AI，补充后端和模型。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 使用空项目或不含私人作品的最小材料说明如何复现。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为与错误信息
+      description: 可附脱敏后的日志或截图。
+    validations:
+      required: true

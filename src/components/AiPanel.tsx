@@ -44,6 +44,10 @@ export function useAiRun() {
         body: JSON.stringify(req),
         signal: ac.signal,
       })
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error ?? `AI 请求失败：${res.status}`)
+      }
       if (!res.body) throw new Error('无响应流')
       const reader = res.body.getReader()
       const dec = new TextDecoder()

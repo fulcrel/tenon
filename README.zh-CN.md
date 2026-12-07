@@ -1,0 +1,122 @@
+# 榫 · Tenon
+
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+本地长篇小说创作工作台：从创意与立项，推进到大纲、日更和完结。
+
+整个项目的设计来源于作者真实使用的 **AI长篇网络小说创作委员会**。角色分工、状态记录、审校门禁和摘要记忆都来自这套实践。应用自带运行资产，不依赖作者个人笔记目录，也不附带作者的小说正文。
+
+当前界面和内置创作提示词使用中文。项目说明默认英文，提供对应中文版。
+
+## 本地与作品数据
+
+作品、大纲、设置和 AI 调用记录保存在本机 SQLite 数据库。首次使用默认选择 **Ollama** 并开启 **仅本机模式**。
+
+该模式只允许本机 Ollama 地址，拦截云端后端，并在发送提示词前核实模型的远端属性，拒绝 Ollama 云模型及其别名。核实失败或模型不可用时直接报告错误，不自动转用云端。
+
+Claude CLI、Codex CLI 和 Anthropic API 仍是可选后端，需要明确关闭仅本机模式。云端调用可能包含作品设定、大纲、摘要，审稿和修订还会包含当前章正文。选择时需明确接受将这些材料交给对应服务。
+
+## 安装包
+
+| 系统 | 包格式 | 架构 |
+|---|---|---|
+| macOS | DMG | Apple Silicon、Intel |
+| Windows | NSIS 安装程序 | x64 |
+| Linux | AppImage | x64 |
+
+首个公开安装包版本尚未发布，后续下载入口为 [GitHub Releases](https://github.com/fulcrel/tenon/releases)。桌面构建工作流生成各平台产物，版本标签只创建草稿 Release，由维护者检查后发布。
+
+安装包包含应用运行所需的 Node.js 和服务器，用户启动榫无需安装 Node.js、npm 或使用终端。本地生成需要另行安装并启动 [Ollama](https://ollama.com/download)。模型权重不随应用打包：按硬件与模型许可选择模型，可在榫的「设置」中下载。
+
+桌面版数据保存在操作系统应用数据目录下的 `Tenon`，不放进安装目录。替换应用保留作品数据；导出物也写入该用户数据目录。Windows 卸载默认保留应用数据。
+
+## 按环节与角色选择模型
+
+设置页提供全局默认模型，以及环节、角色、环节＋角色的覆盖规则。每条规则指定后端和模型，优先级依次为：
+
+1. 本次调用明确指定。
+2. 环节＋角色。
+3. 环节。
+4. 角色。
+5. 全局默认。
+
+立项、架构、写作、审稿、修订、状态回写可以选择不同的本地模型。模型是否适合某项任务，需要结合自己的作品与硬件验证，应用不提供未经评测的质量排名。
+
+环节动作、开书访谈、日更台和自主续写共用这套规则。流式信息与调用记录显示实际使用的模型；指定模型未安装时不会换成别的模型。
+
+## 创作流程
+
+系统包含 46 个环节，覆盖作者准备、立项、世界观、人物、叙事、结构、生产、运营、完结和救火协议。平台、频道与类型裁剪当前作品的路线，7 项最小可动笔要求明确什么时候可以开始第一章。
+
+- 管理总纲、卷纲、事件线、人物、资源系统和伏笔账本。
+- 使用 37 条自动判据与作者判断的主观门禁。
+- 使用仓库自带的 55 张方法论卡片和 14 种核心资源参考。
+- 由不同角色生成、审稿、修订和记录章节状态。
+- 从持久化状态和近期章节摘要装配分层记忆。
+
+**默认 AI 产出需要作者点击「采纳」。** 显式开启「自主续写」是唯一例外：直接写入章节，保留开跑前检查、逐章门禁和 `auto/` 调用记录，不绕过硬项。
+
+章节记忆只取近三章摘要，不回读前文正文。审稿、修订和读者角色仍会读取当前章正文。
+
+## 源码开发
+
+使用 Node.js 22.12 或更新版本；`.nvmrc` 和 CI 使用 Node.js 22。
+
+```bash
+git clone https://github.com/fulcrel/tenon.git
+cd tenon
+npm ci
+npm run seed
+npm run dev
+```
+
+打开 http://localhost:3100。源码版数据库为 `data/tenon.db`，服务仅监听本机，没有用户登录鉴权，不应直接暴露到公网。
+
+```bash
+npm test
+npm run typecheck
+npm run build
+npm start
+```
+
+构建前先停止开发服务，两者共用 `.next`。`seed` 只重建资产表，不替换项目数据。
+
+在目标操作系统与架构上构建桌面安装包：
+
+```bash
+npm run desktop:build
+npm run desktop:smoke
+```
+
+产物写入 `dist/`。SQLite 在暂存服务器内适配 Electron，不修改开发环境的 Node 原生模块。启动检查复制应用到仓库外，使用独立测试数据目录。设计与交付边界见 [评审记录](docs/design/local-desktop.md) 和 [贡献指南](CONTRIBUTING.zh-CN.md)。
+
+## 配置与既有作品
+
+示例见 [`.env.example`](.env.example)。模型、规则、仅本机模式及 Ollama 地址可以在设置页保存，环境变量用于初始默认值和高级运行配置。
+
+| 环境变量 | 用途 |
+|---|---|
+| `TENON_AI_PROVIDER` | 初始后端，默认 `ollama` |
+| `ANTHROPIC_API_KEY` | 仅 Anthropic API 需要 |
+| `TENON_OLLAMA_URL` | 初始 Ollama 地址，默认 `http://localhost:11434` |
+| `TENON_OLLAMA_KEEPALIVE` | 模型驻留时间，默认 `-1` |
+| `TENON_AI_TIMEOUT_MS` | 单次调用总时限，默认 900000 毫秒 |
+| `TENON_DB` | 源码版数据库路径 |
+| `TENON_EXPORT_DIR` | 源码版导出目录 |
+
+Next.js 读取 `.env.local`，seed/import 脚本只读取进程环境变量。自定义数据库时，初始化、导入和启动需使用同一 `TENON_DB`。桌面数据库和导出目录由应用管理。
+
+```bash
+npm run import -- "<项目目录>" --venue qidian --dry
+npm run import -- "<项目目录>" --venue qidian
+```
+
+提取器识别 [`scripts/import.mjs`](scripts/import.mjs) 顶部说明中的 Markdown 约定，默认导入大纲、章标题、摘要、人物和伏笔；正文仅在显式使用 `--with-body` 时导入。未知字段留空并报告。
+
+导出是 Markdown 快照，不会回写结构化数据库。备份前停止应用，复制完整数据目录，包含存在的 SQLite `-wal`、`-shm` 文件。不要向公开 Issue 提交真实作品、数据库或凭据。
+
+## 贡献与安全
+
+见 [贡献指南](CONTRIBUTING.zh-CN.md)、[安全说明](SECURITY.zh-CN.md) 和 [工程约定](CLAUDE.md)。缺陷与功能建议可在 [GitHub Issues](https://github.com/fulcrel/tenon/issues) 提交。
+
+开源许可证尚待维护者决定，目前没有 `LICENSE` 文件。桌面服务器与 Electron 发行物保留其依赖许可文件。

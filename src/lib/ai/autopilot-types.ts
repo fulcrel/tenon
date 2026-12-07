@@ -32,7 +32,7 @@ export type AutopilotEvent =
   | { t: 'blocked'; reasons: string[] }
   | { t: 'start'; pending: number; budget: number; provider: string; model: string }
   | { t: 'chapter'; no: number; title: string }
-  | { t: 'role'; no: number; role: string; ms: number; chars: number }
+  | { t: 'role'; no: number; role: string; ms: number; chars: number; provider?: string; model?: string }
   | { t: 'verdict'; no: number; role: string; verdict: string }
   | { t: 'gate'; no: number; passed: number; total: number; failed: string[] }
   | { t: 'wrote'; no: number; field: string; chars: number }

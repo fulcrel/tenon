@@ -20,7 +20,10 @@ npm run dev          # 开发（固定 3100，避开常被占用的 3000）
 npm run seed         # 重建资产层（方法论卡片 + 核心资源参考；不碰任何项目数据）
 npm run import -- "<目录>" [--dry]   # 从一个 markdown 小说项目提取成一本书
 npm run typecheck    # tsc --noEmit
+npm test            # 回归测试（仅合成材料和独立数据库）
 npm run build        # 生产构建
+npm run desktop:build # 当前系统/架构的桌面安装包
+npm run desktop:smoke # 仓库外启动检查，使用独立测试数据
 ```
 
 ⚠ **不要在 dev server 跑着的时候执行 `npm run build`** —— 会覆盖 `.next`，导致 dev 报
@@ -38,7 +41,7 @@ src/lib/
   actions.ts     server actions
   export.ts      导出成 markdown
   ai/
-    provider.ts  三个后端：claude-cli / codex-cli / anthropic-api
+    provider.ts  四个后端：claude-cli / codex-cli / anthropic-api / ollama
     memory.ts    分层记忆 L0–L4 装配
     prompts.ts   角色系统提示词 + 每个环节/流水线角色的提示词构造
 src/app/
@@ -49,7 +52,7 @@ src/components/
   ui.tsx         设计原语；md.tsx 零依赖 markdown；stage/ 环节骨架与字段渲染
 scripts/
   seed.mjs       资产层导入（只读 seed/assets.json）
-  craft.mjs      方法论卡片：43 张（craft-extend.mjs 另有 16 张，合计 59，seed 时两份一起入库）
+  craft.mjs      方法论卡片：39 张（craft-extend.mjs 另有 16 张，合计 55，seed 时两份一起入库）
   import.mjs     从一个 markdown 小说项目目录提取成一本书
 seed/
   assets.json    资产层种子：核心资源五要素。系统自有 schema
@@ -150,6 +153,16 @@ archive/
 6. **系统自立。** 不许出现指向仓库外的路径、默认目录或运行时读取；不许把别处的文档整段搬进
    `craft.mjs`——那一层只放提取出来的可执行判据（阈值 / 判据 / 决策流程 / 失效模式）。
    写不成判据的内容不进系统。
+7. **本机模式不得转用云端。** 三条调用链（手动 / 访谈 / 自主）共用模型路由，记录实际后端和模型。
+   Ollama 的云模型与别名也按远端属性拦截，不因地址是 localhost 就认定模型在本机。
+
+## 文档与桌面版
+
+- 项目说明默认 `README.md` 英文，中文版为 `README.zh-CN.md`；贡献与安全说明同样提供双语。
+- 桌面版运行资产仍随应用打包，不读取作者个人笔记目录。作品数据使用操作系统的应用数据目录，
+  与安装目录分开；这是安装包的持久化位置，不是对仓库外创作资料的依赖。
+- 完整服务器通过 `afterPack` 复制，SQLite 在暂存目录适配 Electron。不能用开发环境的绑定替代。
+- 产物和 `.next` 不携带 `.env`、作品库或导出物；保留依赖许可文件。版本标签只创建草稿 Release。
 
 ## 数据
 

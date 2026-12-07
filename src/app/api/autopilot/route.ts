@@ -31,8 +31,8 @@ export async function POST(req: NextRequest) {
   const opts: AutopilotOpts = { ...DEFAULT_OPTS, ...(body.opts ?? {}) }
   const encoder = new TextEncoder()
   const ac = new AbortController()
-  // 客户端断开（关页面 / 点停止）就中止整条流水线，别让它在后台继续烧
-  req.signal.addEventListener('abort', () => ac.abort())
+  // 本机服务没有托管平台替它执行 maxDuration，显式执行原有一小时总预算。
+  const signal = AbortSignal.any([req.signal, ac.signal, AbortSignal.timeout(maxDuration * 1000)])
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
         }
       }
       try {
-        for await (const ev of autopilot(body.projectId, opts, ac.signal, body.provider)) send(ev)
+        for await (const ev of autopilot(body.projectId, opts, signal, body.provider)) send(ev)
       } catch (e) {
         send({ t: 'error', no: null, msg: (e as Error).message })
       } finally {

@@ -15,6 +15,8 @@ import {
 } from './repo'
 import { setSetting } from './db'
 import { VENUE_MAP } from './platform'
+import { persistAiSettings } from './ai/model-settings'
+import type { AiSettings } from './ai/model-types'
 
 const touch = (id?: string) => {
   revalidatePath('/', 'layout')
@@ -179,5 +181,10 @@ export async function removeLock(projectId: string, id: number) {
 /* ── 设置 ── */
 export async function saveSetting(key: string, value: string) {
   setSetting(key, value)
+  revalidatePath('/', 'layout')
+}
+
+export async function saveAiSettings(settings: AiSettings) {
+  persistAiSettings(settings)
   revalidatePath('/', 'layout')
 }

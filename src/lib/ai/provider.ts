@@ -2,80 +2,33 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { getSetting } from '../db'
+import { randomUUID } from 'node:crypto'
+import { localOnly, ollamaBase, targetFor } from './model-settings'
+import { readOllamaChat } from './ollama-stream'
+import { remoteOllamaModel, requireLocalOllamaModel } from './ollama-models'
+import type { ModelContext, ProviderId } from './model-types'
+import { PROVIDERS } from './provider-info'
 
-export type ProviderId = 'claude-cli' | 'codex-cli' | 'anthropic-api' | 'ollama'
-
-export interface ProviderInfo {
-  id: ProviderId
-  label: string
-  desc: string
-  needsKey: boolean
-  defaultModel: string
-  /**
-   * 下拉里的候选模型。静态清单，可能过时——所以界面始终留「自定义」的口子。
-   * Ollama 不写在这里：它的清单是本机实拉的，由 listModels() 现查。
-   */
-  models?: string[]
-}
-
-export const PROVIDERS: ProviderInfo[] = [
-  {
-    id: 'claude-cli',
-    label: 'Claude CLI',
-    desc: '调用本机 claude 命令，复用你已登录的订阅，无需 API key。',
-    needsKey: false,
-    defaultModel: 'opus',
-    models: ['opus', 'sonnet', 'haiku'],
-  },
-  {
-    id: 'anthropic-api',
-    label: 'Anthropic API',
-    desc: '直接调 Messages API，延迟最低、可控性最好。需要 ANTHROPIC_API_KEY。',
-    needsKey: true,
-    defaultModel: 'claude-opus-5',
-    models: ['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001'],
-  },
-  {
-    id: 'ollama',
-    label: 'Ollama（本地）',
-    desc: '调本机 Ollama，完全离线、不花钱。质量取决于你拉的模型；写手够用，审稿人与裁决建议仍走云端。',
-    needsKey: false,
-    defaultModel: 'qwen3:8b',
-  },
-  {
-    id: 'codex-cli',
-    label: 'Codex CLI',
-    desc: '调用本机 codex 命令。作为备用后端 / 交叉验证用。',
-    needsKey: false,
-    defaultModel: 'gpt-5-codex',
-    models: ['gpt-5-codex'],
-  },
-]
-
-export function currentProvider(): ProviderId {
-  const v = getSetting('ai.provider', process.env.TENON_AI_PROVIDER ?? 'claude-cli')
-  return (PROVIDERS.some((p) => p.id === v) ? v : 'claude-cli') as ProviderId
-}
-
-export function currentModel(p: ProviderId = currentProvider()): string {
-  return getSetting(`ai.model.${p}`, '') || PROVIDERS.find((x) => x.id === p)!.defaultModel
-}
+export { PROVIDERS } from './provider-info'
+export type { ProviderInfo } from './provider-info'
+export type { ProviderId } from './model-types'
+export { currentProvider, currentModel } from './model-settings'
 
 /** 跑 AI 的工作目录：独立空目录，避免 CLI 把本仓库的 CLAUDE.md / git 状态带进上下文 */
+let cliDirectory: string | undefined
 function workdir(): string {
-  const d = path.join(os.tmpdir(), 'tenon-ai')
-  fs.mkdirSync(d, { recursive: true })
-  return d
+  return cliDirectory ??= fs.mkdtempSync(path.join(os.tmpdir(), 'tenon-ai-'))
 }
 
-export interface RunOpts {
+export interface RunOpts extends ModelContext {
   system?: string
   provider?: ProviderId
   model?: string
   /** 流式回调：拿到增量文本 */
   onChunk?: (t: string) => void
   signal?: AbortSignal
+  /** 默认沿用 AI 接口原有的 900 秒预算；测试可传较短预算。 */
+  timeoutMs?: number
 }
 
 export interface RunResult {
@@ -86,21 +39,38 @@ export interface RunResult {
 }
 
 export async function runAI(prompt: string, opts: RunOpts = {}): Promise<RunResult> {
-  const provider = opts.provider ?? currentProvider()
-  const model = opts.model ?? currentModel(provider)
+  const { provider, model } = targetFor(opts, { provider: opts.provider, model: opts.model })
+  const timeoutMs = opts.timeoutMs ?? Number(process.env.TENON_AI_TIMEOUT_MS ?? 900_000)
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647)
+    throw new Error('TENON_AI_TIMEOUT_MS 必须是有效的正整数毫秒数')
+  const deadline = AbortSignal.timeout(timeoutMs)
+  const signal = opts.signal ? AbortSignal.any([opts.signal, deadline]) : deadline
+  signal.throwIfAborted()
+  const runOpts = { ...opts, signal, onChunk: (chunk: string) => { if (!signal.aborted) opts.onChunk?.(chunk) } }
   const t0 = Date.now()
-  let text = ''
+  let operation: Promise<string>
 
   if (provider === 'anthropic-api') {
-    text = await viaApi(prompt, model, opts)
+    operation = viaApi(prompt, model, runOpts)
   } else if (provider === 'ollama') {
-    text = await viaOllama(prompt, model, opts)
+    operation = viaOllama(prompt, model, runOpts)
   } else if (provider === 'codex-cli') {
-    text = await viaCodex(prompt, model, opts)
+    operation = viaCodex(prompt, model, runOpts)
   } else {
-    text = await viaClaude(prompt, model, opts)
+    operation = viaClaude(prompt, model, runOpts)
   }
 
+  // SDK 的重试等待未必监听 signal；调用方的总时限不应被那段等待延长。
+  const text = await new Promise<string>((resolve, reject) => {
+    const abort = () => { signal.removeEventListener('abort', abort); reject(signal.reason) }
+    signal.addEventListener('abort', abort, { once: true })
+    operation.then(
+      (value) => { signal.removeEventListener('abort', abort); resolve(value) },
+      (error) => { signal.removeEventListener('abort', abort); reject(error) },
+    )
+    if (signal.aborted) abort()
+  })
+  signal.throwIfAborted()
   return { text: text.trim(), provider, model, ms: Date.now() - t0 }
 }
 
@@ -157,8 +127,14 @@ function exec(
     const child = spawn(cmd, args, { cwd: workdir(), env: cliEnv() as NodeJS.ProcessEnv })
     let out = ''
     let err = ''
-    const kill = () => child.kill('SIGTERM')
-    opts.signal?.addEventListener('abort', kill)
+    let forcedKill: ReturnType<typeof setTimeout> | undefined
+    const kill = () => {
+      child.kill('SIGTERM')
+      forcedKill = setTimeout(() => child.kill('SIGKILL'), 1000)
+      forcedKill.unref()
+    }
+    opts.signal?.addEventListener('abort', kill, { once: true })
+    if (opts.signal?.aborted) kill()
 
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (d: string) => {
@@ -172,10 +148,13 @@ function exec(
     )
     child.on('close', (code) => {
       opts.signal?.removeEventListener('abort', kill)
-      if (code === 0) resolve(out)
+      if (forcedKill) clearTimeout(forcedKill)
+      if (opts.signal?.aborted) reject(opts.signal.reason)
+      else if (code === 0) resolve(out)
       else reject(new Error(`${cmd} 退出码 ${code}${err ? `：${err.slice(0, 600)}` : ''}`))
     })
     child.stdin.write(stdin)
+    child.stdin.on('error', reject)
     child.stdin.end()
   })
 }
@@ -203,21 +182,16 @@ async function viaClaude(prompt: string, model: string, opts: RunOpts): Promise<
 export async function listModels(p: ProviderId): Promise<string[]> {
   if (p !== 'ollama') return PROVIDERS.find((x) => x.id === p)?.models ?? []
   try {
-    const r = await fetch(`${ollamaBase()}/api/tags`, { signal: AbortSignal.timeout(3000) })
+    const r = await fetch(`${ollamaBase()}/api/tags`, { signal: AbortSignal.timeout(3000), redirect: 'error' })
     if (!r.ok) return []
-    const j = (await r.json()) as { models?: { name: string }[] }
-    return (j.models ?? []).map((m) => m.name).sort()
+    const j = (await r.json()) as { models?: { name: string; remote_host?: string; remote_model?: string }[] }
+    return (j.models ?? []).filter((m) => !localOnly() || !remoteOllamaModel(m)).map((m) => m.name).sort()
   } catch {
     return []
   }
 }
 
 /* ── Ollama（本地） ────────────────────────────── */
-
-/** Ollama 服务地址。默认本机，可用 TENON_OLLAMA_URL 覆盖（比如指到局域网另一台机器） */
-function ollamaBase(): string {
-  return (process.env.TENON_OLLAMA_URL ?? 'http://localhost:11434').replace(/\/+$/, '')
-}
 
 /**
  * 模型在内存里留多久。
@@ -237,24 +211,14 @@ function keepAlive(): string | number {
   return /^-?\d+$/.test(v.trim()) ? Number(v) : v
 }
 
-/**
- * 思考型模型（qwen3 等）会把推理过程包在 <think></think> 里。
- * 写手的输出会直接落进 chapters.body——思考过程混进正文就是灾难，
- * 所以请求里关掉 think，这里再兜一道底（有些模型或版本不认 think 参数）。
- */
-function stripThink(t: string): string {
-  return t
-    .replace(/<think>[\s\S]*?<\/think>/g, '')
-    .replace(/^\s*<think>[\s\S]*$/, '')
-    .trimStart()
-}
-
 async function viaOllama(prompt: string, model: string, opts: RunOpts): Promise<string> {
   const base = ollamaBase()
+  if (localOnly()) await requireLocalOllamaModel(model, opts.signal)
   let res: Response
   try {
     res = await fetch(`${base}/api/chat`, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
       signal: opts.signal,
       body: JSON.stringify({
@@ -279,50 +243,13 @@ async function viaOllama(prompt: string, model: string, opts: RunOpts): Promise<
   }
   if (!res.body) throw new Error('Ollama 没有返回流')
 
-  // NDJSON：一行一个 JSON。网络分片会切断行，未读完的尾巴要留到下一轮
-  const reader = res.body.getReader()
-  const dec = new TextDecoder()
-  let buf = ''
-  let out = ''
-  let thinking = false
-
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buf += dec.decode(value, { stream: true })
-    const lines = buf.split('\n')
-    buf = lines.pop() ?? ''
-    for (const line of lines) {
-      const t = line.trim()
-      if (!t) continue
-      let j: { message?: { content?: string }; error?: string }
-      try {
-        j = JSON.parse(t)
-      } catch {
-        continue
-      }
-      if (j.error) throw new Error(`Ollama：${j.error}`)
-      const piece = j.message?.content
-      if (!piece) continue
-      // <think> 标记可能跨分片到达，按开合状态逐段丢弃
-      let emit = ''
-      for (const seg of piece.split(/(<think>|<\/think>)/)) {
-        if (seg === '<think>') thinking = true
-        else if (seg === '</think>') thinking = false
-        else if (!thinking) emit += seg
-      }
-      if (!emit) continue
-      out += emit
-      opts.onChunk?.(emit)
-    }
-  }
-  return stripThink(out)
+  return readOllamaChat(res.body, opts.onChunk)
 }
 
 /* ── codex CLI ────────────────────────────────── */
 
 async function viaCodex(prompt: string, model: string, opts: RunOpts): Promise<string> {
-  const outFile = path.join(workdir(), `out-${Date.now()}.txt`)
+  const outFile = path.join(workdir(), `out-${randomUUID()}.txt`)
   const args = [
     'exec',
     '--skip-git-repo-check',
@@ -333,19 +260,17 @@ async function viaCodex(prompt: string, model: string, opts: RunOpts): Promise<s
   ]
   const body = opts.system ? `${opts.system}\n\n---\n\n${prompt}` : prompt
   // codex 的 stdout 混着执行日志，最终答案取 --output-last-message 落盘的那份
-  const raw = await exec('codex', args, body, { ...opts, onChunk: undefined }, '确认 codex CLI 已安装并已登录。')
   try {
-    const last = fs.readFileSync(outFile, 'utf8')
-    fs.unlinkSync(outFile)
-    if (last.trim()) {
-      opts.onChunk?.(last)
-      return last
+    const raw = await exec('codex', args, body, { ...opts, onChunk: undefined }, '确认 codex CLI 已安装并已登录。')
+    if (fs.existsSync(outFile)) {
+      const last = fs.readFileSync(outFile, 'utf8')
+      if (last.trim()) { opts.onChunk?.(last); return last }
     }
-  } catch {
-    /* 落盘失败就退回 stdout */
+    opts.onChunk?.(raw)
+    return raw
+  } finally {
+    fs.rmSync(outFile, { force: true })
   }
-  opts.onChunk?.(raw)
-  return raw
 }
 
 /* ── 可用性自检 ───────────────────────────────── */
@@ -357,13 +282,13 @@ export async function probe(p: ProviderId): Promise<{ ok: boolean; detail: strin
       : { ok: false, detail: '未设置 ANTHROPIC_API_KEY' }
   if (p === 'ollama') {
     try {
-      const r = await fetch(`${ollamaBase()}/api/tags`, { signal: AbortSignal.timeout(3000) })
+      const r = await fetch(`${ollamaBase()}/api/tags`, { signal: AbortSignal.timeout(3000), redirect: 'error' })
       if (!r.ok) return { ok: false, detail: `Ollama 返回 ${r.status}` }
-      const j = (await r.json()) as { models?: { name: string }[] }
-      const names = (j.models ?? []).map((m) => m.name)
+      const j = (await r.json()) as { models?: { name: string; remote_host?: string; remote_model?: string }[] }
+      const names = (j.models ?? []).filter((m) => !localOnly() || !remoteOllamaModel(m)).map((m) => m.name)
       return names.length
         ? { ok: true, detail: `已拉 ${names.length} 个：${names.slice(0, 4).join('、')}` }
-        : { ok: false, detail: '服务在跑，但一个模型都没拉。先执行 ollama pull qwen3:8b' }
+        : { ok: false, detail: '服务已启动，当前模式没有可用模型。请先下载可在本机运行的模型' }
     } catch {
       return { ok: false, detail: `连不上 ${ollamaBase()}，确认 Ollama 已启动` }
     }
@@ -371,11 +296,12 @@ export async function probe(p: ProviderId): Promise<{ ok: boolean; detail: strin
   const cmd = p === 'claude-cli' ? 'claude' : 'codex'
   return new Promise((resolve) => {
     const c = spawn(cmd, ['--version'], { cwd: workdir(), env: cliEnv() as NodeJS.ProcessEnv })
+    const timeout = setTimeout(() => { c.kill('SIGKILL'); resolve({ ok: false, detail: `${cmd} --version 超时` }) }, 3000)
     let out = ''
     c.stdout.on('data', (d) => (out += d))
-    c.on('error', () => resolve({ ok: false, detail: `未找到 ${cmd} 命令` }))
+    c.on('error', () => { clearTimeout(timeout); resolve({ ok: false, detail: `未找到 ${cmd} 命令` }) })
     c.on('close', (code) =>
-      resolve(code === 0 ? { ok: true, detail: out.trim().slice(0, 80) } : { ok: false, detail: `${cmd} --version 失败` }),
+      { clearTimeout(timeout); resolve(code === 0 ? { ok: true, detail: out.trim().slice(0, 80) } : { ok: false, detail: `${cmd} --version 失败` }) },
     )
   })
 }

@@ -1,178 +1,128 @@
 'use client'
 
-import { useState } from 'react'
-import { saveSetting } from '@/lib/actions'
+import { useId, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { saveAiSettings } from '@/lib/actions'
+import { AI_ROLES, routingKey, type AiSettings, type ModelRule, type ProviderId } from '@/lib/ai/model-types'
+import type { ProviderInfo } from '@/lib/ai/provider-info'
 import { Button, Chip, Eyebrow, cx } from '@/components/ui'
 
-export default function SettingsForm({
-  providers,
-  probes,
-  current,
-  models,
-  options,
-  counts,
-}: {
-  providers: { id: string; label: string; desc: string; needsKey: boolean; defaultModel: string }[]
+function ModelInput({ value, options, onChange, label }: {
+  value: string; options: string[]; onChange: (value: string) => void; label: string
+}) {
+  const id = useId()
+  return <><input aria-label={label} list={id} className="field h-8" value={value} onChange={(e) => onChange(e.target.value)} /><datalist id={id}>{options.map((m) => <option key={m} value={m} />)}</datalist></>
+}
+
+export default function SettingsForm({ providers, probes, settings, options, stages, counts }: {
+  providers: ProviderInfo[]
   probes: Record<string, { ok: boolean; detail: string }>
-  current: string
-  models: Record<string, string>
-  /** 每个后端的候选模型。Ollama 是本机实拉的，其余是静态清单 */
+  settings: AiSettings
   options: Record<string, string[]>
+  stages: { id: string; title: string }[]
   counts: { craft: number; resources: number }
 }) {
-  const [sel, setSel] = useState(current)
-  const [mdl, setMdl] = useState(models)
-  const [saved, setSaved] = useState(false)
-  // 当前值不在候选里（或压根没候选）就落到自由输入，清单过时也不挡路
-  const [custom, setCustom] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(
-      providers.map((p) => {
-        const list = options[p.id] ?? []
-        const cur = models[p.id] ?? ''
-        return [p.id, list.length === 0 || (cur !== '' && !list.includes(cur))]
-      }),
-    ),
-  )
+  const router = useRouter()
+  const [config, setConfig] = useState(settings)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [draft, setDraft] = useState<ModelRule>({ provider: settings.provider, model: settings.models[settings.provider] })
+  const [download, setDownload] = useState('')
+  const [pulling, setPulling] = useState(false)
+  const [progress, setProgress] = useState('')
+  const update = (patch: Partial<AiSettings>) => { setConfig({ ...config, ...patch }); setMessage(''); setError('') }
+  const name = (p: string) => providers.find((x) => x.id === p)?.label ?? p
+  const stageName = (id?: string) => stages.find((s) => s.id === id)?.title ?? id ?? '全部环节'
+
+  const save = async () => {
+    setSaving(true); setError(''); setMessage('')
+    try { await saveAiSettings(config); setMessage('已保存'); router.refresh() }
+    catch (e) { setError((e as Error).message) }
+    finally { setSaving(false) }
+  }
+
+  const addRule = () => {
+    if (!draft.stageId && !draft.role) { setError('请至少选择一个环节或角色'); return }
+    if (!draft.model.trim()) { setError('请填写模型名称'); return }
+    const rules = config.routing.rules.filter((r) => routingKey(r) !== routingKey(draft))
+    update({ routing: { version: 1, rules: [...rules, { ...draft, model: draft.model.trim() }] } })
+  }
+
+  const pull = async () => {
+    setPulling(true); setProgress('连接已保存的 Ollama 服务…'); setError('')
+    try {
+      const response = await fetch('/api/models/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: download.trim() }) })
+      if (!response.ok) throw new Error((await response.json()).error ?? '模型下载失败')
+      if (!response.body) throw new Error('模型服务没有返回进度')
+      const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = ''; let complete = false
+      try {
+        for (;;) {
+          const { done, value } = await reader.read()
+          buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n'); buffer = lines.pop() ?? ''
+          if (done && buffer.trim()) { lines.push(buffer); buffer = '' }
+          for (const line of lines.filter((l) => l.trim())) {
+            const event = JSON.parse(line) as { status?: string; error?: string; total?: number; completed?: number }
+            if (event.error) throw new Error(event.error)
+            if (event.status === 'success') complete = true
+            setProgress(`${event.status ?? '下载中'}${event.total ? ` · ${Math.floor((event.completed ?? 0) / event.total * 100)}%` : ''}`)
+          }
+          if (done) break
+        }
+      } finally { reader.releaseLock() }
+      if (!complete) throw new Error('模型下载未完成，请查看进度后重试')
+      const info = await fetch(`/api/models/info?model=${encodeURIComponent(download.trim())}`)
+      if (!info.ok) throw new Error((await info.json()).error ?? '无法核实下载后的模型')
+      setProgress('模型已就绪，可在模型列表中选择'); router.refresh()
+    } catch (e) { setError((e as Error).message) }
+    finally { setPulling(false) }
+  }
 
   return (
-    <div className="mx-auto max-w-[720px] px-10 py-14">
+    <div className="mx-auto max-w-[960px] px-5 py-10 sm:px-10 sm:py-14">
       <h1 className="display text-[26px] tracking-tight">设置</h1>
-
-      <section className="mt-9">
-        <Eyebrow>AI 后端</Eyebrow>
-        <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-faint)]">
-          随时可切。所有环节共用同一个后端；每次调用都会留痕（角色、提示词、产出、耗时）。
-          <br />
-          任何环节都可以只复制提示词、拿到外部去跑 —— AI 后端不可用不会挡住工作流。
-        </p>
-
-        <div className="mt-4 space-y-2">
-          {providers.map((p) => {
-            const pr = probes[p.id]
-            const on = sel === p.id
-            return (
-              <button
-                key={p.id}
-                onClick={() => {
-                  setSel(p.id)
-                  setSaved(false)
-                }}
-                className={cx(
-                  'block w-full border p-4 text-left transition-colors',
-                  on ? 'border-[var(--accent)]/50 bg-[var(--accent)]/5' : 'border-[var(--line-soft)] hover:border-[var(--line)]',
-                )}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className={cx(
-                      'h-[13px] w-[13px] flex-none rounded-full border transition-colors',
-                      on ? 'border-[5px] border-[var(--accent)]' : 'border-[var(--line)]',
-                    )}
-                  />
-                  <span className="text-[14px] font-medium">{p.label}</span>
-                  <Chip tone={pr?.ok ? 'good' : 'mute'}>{pr?.ok ? '可用' : '不可用'}</Chip>
-                  <span className="ml-auto truncate text-[12px] text-[var(--text-faint)]">{pr?.detail}</span>
-                </div>
-                <p className="ml-[23px] mt-1.5 text-[14px] leading-relaxed text-[var(--text-dim)]">{p.desc}</p>
-                {on && (
-                  <div className="ml-[23px] mt-3 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                    <span className="text-[14px] text-[var(--text-faint)]">模型</span>
-                    {(options[p.id] ?? []).length > 0 && !custom[p.id] ? (
-                      <select
-                        value={mdl[p.id] || p.defaultModel}
-                        onChange={(e) => {
-                          if (e.target.value === '__custom__') {
-                            setCustom({ ...custom, [p.id]: true })
-                            return
-                          }
-                          setMdl({ ...mdl, [p.id]: e.target.value })
-                          setSaved(false)
-                        }}
-                        className="h-8 w-[240px] cursor-pointer rounded-[2px] border border-[var(--line)] bg-transparent px-2 text-[14px]"
-                      >
-                        {(options[p.id] ?? []).map((m) => (
-                          <option key={m} value={m}>
-                            {m}
-                          </option>
-                        ))}
-                        <option value="__custom__">自定义…</option>
-                      </select>
-                    ) : (
-                      <>
-                        <input
-                          value={mdl[p.id] ?? ''}
-                          onChange={(e) => {
-                            setMdl({ ...mdl, [p.id]: e.target.value })
-                            setSaved(false)
-                          }}
-                          placeholder={p.defaultModel}
-                          className="field h-8 w-[240px]"
-                        />
-                        {(options[p.id] ?? []).length > 0 && (
-                          <button
-                            onClick={() => setCustom({ ...custom, [p.id]: false })}
-                            className="text-[12px] text-[var(--accent)] hover:underline"
-                          >
-                            回到列表
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {p.id === 'ollama' && (options[p.id] ?? []).length === 0 && (
-                      <span className="text-[12px] text-[var(--text-faint)]">
-                        没读到本机模型，先 <code>ollama pull qwen3:8b</code>
-                      </span>
-                    )}
-                  </div>
-                )}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="mt-4 flex items-center gap-3">
-          <Button
-            variant="solid"
-            onClick={async () => {
-              await saveSetting('ai.provider', sel)
-              await saveSetting(`ai.model.${sel}`, mdl[sel] ?? '')
-              setSaved(true)
-            }}
-          >
-            保存
-          </Button>
-          {saved && <span className="text-[14px] text-[var(--color-celadon)]">已保存</span>}
-        </div>
-
-        {sel === 'anthropic-api' && !probes['anthropic-api']?.ok && (
-          <p className="mt-4 border border-[var(--color-ochre)]/35 bg-[var(--color-ochre)]/6 px-4 py-3 text-[14px] leading-relaxed text-[var(--color-ochre)]">
-            还没读到 ANTHROPIC_API_KEY。在项目根目录建 <code>.env.local</code>，写入{' '}
-            <code>ANTHROPIC_API_KEY=sk-ant-...</code>，然后重启 dev server。
-          </p>
-        )}
+      <section className="mt-9 frame p-5">
+        <Eyebrow>本地与版权</Eyebrow>
+        <label className="mt-3 flex cursor-pointer items-center gap-3 text-[14px]">
+          <input type="checkbox" checked={config.localOnly} onChange={(e) => update({ localOnly: e.target.checked, ...(e.target.checked ? { provider: 'ollama' as const } : {}) })} />
+          仅使用本机模型，不向外部 AI 服务发送作品内容
+        </label>
+        <p className="mt-2 text-[12px] leading-relaxed text-[var(--text-faint)]">开启时仅允许本机 Ollama，云端规则会被拦截。作品与调用记录保存在本机；使用外部后端需要明确取消此选项。</p>
+        <label className="mt-4 block text-[14px]">Ollama 服务地址<input className="field mt-2 h-8" value={config.ollamaUrl} onChange={(e) => update({ ollamaUrl: e.target.value })} /></label>
       </section>
-
-      <section className="mt-14">
-        <Eyebrow>资产层</Eyebrow>
-        <div className="mt-3 grid grid-cols-4 gap-px overflow-hidden border border-[var(--line-soft)] bg-[var(--line-soft)]">
-          {[
-            ['方法论卡', counts.craft],
-            ['核心资源', counts.resources],
-          ].map(([k, v]) => (
-            <div key={k as string} className="bg-[var(--surface)] px-4 py-3">
-              <div className="eyebrow">{k}</div>
-              <div className="num mt-1 text-[18px] font-light">{v}</div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-[12px] leading-relaxed text-[var(--text-faint)]">
-          资产层是本系统自己的库存，全部存在仓库内的{' '}
-          <code className="rounded-[2px] bg-[var(--bg-sunk)] px-1.5 py-0.5">seed/assets.json</code>，不依赖任何外部目录。
-          <br />
-          重建（只覆盖方法论卡与核心资源两张表，不碰任何项目数据）：
-          <code className="ml-1.5 rounded-[2px] bg-[var(--bg-sunk)] px-1.5 py-0.5">npm run seed</code>
-        </p>
+      <section className="mt-8">
+        <Eyebrow>全局默认模型</Eyebrow>
+        <p className="mt-2 text-[14px] text-[var(--text-faint)]">没有覆盖规则的调用使用这里的模型。任何环节仍可手动填写和复制提示词。</p>
+        <div className="mt-4 space-y-3">{providers.map((p) => {
+          const selected = config.provider === p.id; const disabled = config.localOnly && p.id !== 'ollama'
+          return <div key={p.id} className={cx('frame-thin p-4', selected && 'bg-[var(--bg-sunk)]', disabled && 'opacity-60')}>
+            <label className="flex flex-wrap items-center gap-3 text-[14px]"><input type="radio" name="default-provider" checked={selected} disabled={disabled} onChange={() => update({ provider: p.id })} /><span className="font-medium">{p.label}</span><Chip tone={probes[p.id]?.ok ? 'good' : 'mute'}>{probes[p.id]?.ok ? '可用' : '不可用'}</Chip><span className="text-[12px] text-[var(--text-faint)]">{probes[p.id]?.detail}</span></label>
+            <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-dim)]">{p.desc}</p>
+            {selected && <div className="mt-3"><ModelInput label={`${p.label} 默认模型`} value={config.models[p.id]} options={options[p.id] ?? []} onChange={(model) => update({ models: { ...config.models, [p.id]: model } })} /></div>}
+          </div>
+        })}</div>
       </section>
+      <section className="mt-8 frame p-5">
+        <Eyebrow>按环节与角色选择模型</Eyebrow>
+        <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-faint)]">优先级：本次调用指定 → 环节＋角色 → 环节 → 角色 → 全局默认。模型是否适合创作、审稿或回写，需要按自己的作品和硬件评估。</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-[12px]">环节<select className="field mt-1 h-8" value={draft.stageId ?? ''} onChange={(e) => setDraft({ ...draft, stageId: e.target.value || undefined })}><option value="">全部环节</option>{stages.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
+          <label className="text-[12px]">角色<select className="field mt-1 h-8" value={draft.role ?? ''} onChange={(e) => setDraft({ ...draft, role: e.target.value || undefined })}><option value="">全部角色</option>{AI_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
+          <label className="text-[12px]">后端<select className="field mt-1 h-8" value={draft.provider} onChange={(e) => { const provider = e.target.value as ProviderId; setDraft({ ...draft, provider, model: config.models[provider] }) }}>{providers.map((p) => <option key={p.id} value={p.id} disabled={config.localOnly && p.id !== 'ollama'}>{p.label}</option>)}</select></label>
+          <div className="text-[12px]">模型<div className="mt-1"><ModelInput label="规则模型" value={draft.model} options={options[draft.provider] ?? []} onChange={(model) => setDraft({ ...draft, model })} /></div></div>
+        </div>
+        <div className="mt-3"><Button variant="quiet" onClick={addRule}>添加或更新规则</Button></div>
+        <div className="mt-4 divide-y divide-[var(--line-soft)]">{config.routing.rules.map((rule) => <div key={routingKey(rule)} className="flex flex-wrap items-center gap-3 py-3 text-[14px]"><span>{stageName(rule.stageId)} · {rule.role ?? '全部角色'}</span><span className="text-[12px] text-[var(--text-faint)]">{name(rule.provider)} / {rule.model}{config.localOnly && rule.provider !== 'ollama' ? '（仅本机模式已拦截）' : ''}</span><button type="button" className="ml-auto text-[12px] text-[var(--accent)]" onClick={() => update({ routing: { version: 1, rules: config.routing.rules.filter((r) => routingKey(r) !== routingKey(rule)) } })}>移除</button></div>)}{!config.routing.rules.length && <p className="py-3 text-[12px] text-[var(--text-faint)]">尚未设置覆盖规则，所有调用使用全局默认模型。</p>}</div>
+      </section>
+      <div className="mt-5 flex items-center gap-3"><Button variant="solid" disabled={saving} onClick={save}>{saving ? '保存中…' : '保存 AI 设置'}</Button><span role="status" className="text-[14px]">{message}</span></div>
+      {error && <p role="alert" className="mt-3 text-[14px] text-[var(--accent)]">{error}</p>}
+      <section className="mt-9 frame p-5">
+        <Eyebrow>本地模型下载</Eyebrow>
+        <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-faint)]">先安装并启动 <a className="text-[var(--accent)]" href="https://ollama.com/download" target="_blank" rel="noreferrer">Ollama</a>，保存服务地址后，再填写模型发布者提供的名称。下载会占用网络和磁盘，模型许可与硬件要求以发布者说明为准。</p>
+        <div className="mt-4 flex flex-wrap gap-3"><input aria-label="要下载的 Ollama 模型名称" className="field h-8 w-full sm:w-[300px]" value={download} onChange={(e) => setDownload(e.target.value)} placeholder="输入模型名称" /><Button disabled={pulling || !download.trim()} onClick={pull}>{pulling ? '下载中…' : '下载到 Ollama'}</Button></div><p role="status" className="mt-2 text-[12px] text-[var(--text-faint)]">{progress}</p>
+      </section>
+      <section className="mt-9"><Eyebrow>资产层</Eyebrow><p className="mt-3 text-[14px]">方法论卡片 {counts.craft} · 核心资源 {counts.resources}</p><p className="mt-2 text-[12px] text-[var(--text-faint)]">资产来自仓库自带的数据，不依赖作者个人目录。重建资产不会修改作品数据。</p></section>
     </div>
   )
 }

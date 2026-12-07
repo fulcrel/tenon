@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   // better-sqlite3 是原生模块，必须留在 node 侧不被打包
   serverExternalPackages: ['better-sqlite3'],
   experimental: {

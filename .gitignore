@@ -1,19 +1,29 @@
 node_modules/
 .next/
 /out/
+/build/
+/dist/
 next-env.d.ts
 *.tsbuildinfo
 
 # 本地数据库与导出物（真相源在本地，不进仓库）
-data/*.db
-data/*.db-journal
-data/*.db-wal
-data/*.db-shm
+/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 # 前导斜杠只匹配仓库根的导出产物。写成 export/ 会连 src/app/api/export/ 一起吞掉
 /export/
 
-.env
-.env.local
+.env*
+!.env.example
+*.log
 .DS_Store
 
 # 快捷方式存的是绝对路径，换机器就失效——本地生成，不进仓库

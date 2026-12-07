@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server'
 import { buildArchitectPrompt, buildChapterPrompt, buildStagePrompt, type PipelineRole } from '@/lib/ai/prompts'
-import { currentModel, currentProvider, runAI, type ProviderId } from '@/lib/ai/provider'
+import { runAI, type ProviderId } from '@/lib/ai/provider'
+import { targetFor } from '@/lib/ai/model-settings'
+import { chapterStage } from '@/lib/ai/model-types'
 import { aiRuns } from '@/lib/repo'
 
 export const maxDuration = 900
@@ -16,6 +18,7 @@ interface Body {
   role?: PipelineRole
   extra?: string
   provider?: ProviderId
+  model?: string
   /** 只要提示词，不跑模型——给"复制到 Claude Code 外部执行"用 */
   preview?: boolean
 }
@@ -36,16 +39,28 @@ export async function POST(req: NextRequest) {
   }
 
   if (body.preview) {
+    let target
+    let routingError
+    try {
+      target = targetFor({ stageId: body.kind === 'chapter' ? chapterStage(body.role ?? '写手') : body.kind === 'architect' ? 'f4-beats' : body.stageId, role: s.role }, { provider: body.provider, model: body.model })
+    } catch (e) { routingError = (e as Error).message }
     return Response.json({
       role: s.role,
       system: s.system,
       prompt: s.prompt,
-      provider: body.provider ?? currentProvider(),
-      model: currentModel(body.provider ?? currentProvider()),
+      provider: target?.provider,
+      model: target?.model,
+      routingError,
     })
   }
 
-  const provider = body.provider ?? currentProvider()
+  let target
+  try {
+    target = targetFor({ stageId: body.kind === 'chapter' ? chapterStage(body.role ?? '写手') : body.kind === 'architect' ? 'f4-beats' : body.stageId, role: s.role }, { provider: body.provider, model: body.model })
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 400 })
+  }
+  const { provider, model } = target
   const encoder = new TextEncoder()
   const t0 = Date.now()
 
@@ -60,12 +75,13 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      send('meta', { role: s.role, provider, model: currentModel(provider) })
+      send('meta', { role: s.role, provider, model })
 
       try {
         const res = await runAI(s.prompt, {
           system: s.system,
           provider,
+          model,
           onChunk: (t) => send('chunk', t),
           signal: req.signal,
         })
@@ -87,6 +103,7 @@ export async function POST(req: NextRequest) {
           stage_id: body.stageId ?? body.chapterId ?? null,
           role: s.role,
           provider,
+          model,
           prompt: s.prompt,
           output: msg,
           ok: false,

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { buildInterviewPrompt, parseDraft, type Answers } from '@/lib/ai/interview'
-import { currentModel, currentProvider, runAI, type ProviderId } from '@/lib/ai/provider'
+import { runAI, type ProviderId } from '@/lib/ai/provider'
+import { targetFor } from '@/lib/ai/model-settings'
 import { aiRuns, projects } from '@/lib/repo'
 
 export const maxDuration = 900
@@ -22,10 +23,16 @@ export async function POST(req: NextRequest) {
   const { system, prompt } = buildInterviewPrompt(p, body.answers)
   if (body.preview) return Response.json({ system, prompt })
 
-  const provider = body.provider ?? currentProvider()
+  let target
+  try {
+    target = targetFor({ stageId: 'interview', role: '开书访谈' }, { provider: body.provider, model: body.model })
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 400 })
+  }
+  const { provider, model } = target
   const t0 = Date.now()
   try {
-    const r = await runAI(prompt, { system, provider, model: body.model, signal: req.signal })
+    const r = await runAI(prompt, { system, provider, model, signal: req.signal })
     aiRuns.log({
       project_id: body.projectId,
       stage_id: 'interview',
@@ -45,7 +52,7 @@ export async function POST(req: NextRequest) {
       stage_id: 'interview',
       role: '开书访谈',
       provider,
-      model: currentModel(provider),
+      model,
       prompt,
       output: msg,
       ok: false,

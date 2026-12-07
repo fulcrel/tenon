@@ -250,7 +250,7 @@ function LogLine({ e }: { e: AutopilotEvent }) {
 
   switch (e.t) {
     case 'start':
-      return row('开跑', `待写 ${e.pending} 章，本次预算 ${e.budget} 章 · ${e.provider} ${e.model}`)
+      return row('开跑', `待写 ${e.pending} 章，本次预算 ${e.budget} 章 · 全局默认 ${e.provider} ${e.model}，各角色按规则选择`)
     case 'chapter':
       return (
         <div className="mt-2 flex items-baseline gap-2 border-t border-[var(--line-soft)] pt-2">
@@ -265,6 +265,7 @@ function LogLine({ e }: { e: AutopilotEvent }) {
         e.role,
         <>
           {e.chars} 字 · {(e.ms / 1000).toFixed(1)}s
+          {e.model && <span className="ml-2 text-[var(--text-faint)]">{e.provider} / {e.model}</span>}
           <span className="ml-2 text-[var(--text-faint)]">
             {ROLE_ORDER.includes(e.role) ? `第 ${ROLE_ORDER.indexOf(e.role) + 1}/5 棒` : ''}
           </span>

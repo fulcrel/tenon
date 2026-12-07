@@ -1,4 +1,6 @@
-import { PROVIDERS, currentModel, currentProvider, listModels, probe } from '@/lib/ai/provider'
+import { PROVIDERS, listModels, probe } from '@/lib/ai/provider'
+import { readAiSettings } from '@/lib/ai/model-settings'
+import { STAGES } from '@/lib/stages'
 import { assets } from '@/lib/repo'
 import SettingsForm from './SettingsForm'
 
@@ -21,9 +23,9 @@ export default async function SettingsPage() {
     <SettingsForm
       providers={PROVIDERS}
       probes={probes as Record<string, { ok: boolean; detail: string }>}
-      current={currentProvider()}
+      settings={readAiSettings()}
       options={options as Record<string, string[]>}
-      models={Object.fromEntries(PROVIDERS.map((p) => [p.id, currentModel(p.id)]))}
+      stages={[{ id: 'interview', title: '开书访谈' }, ...STAGES.filter((s) => s.ai?.length || ['g2-draft', 'g4-gate', 'g5-writeback'].includes(s.id)).map((s) => ({ id: s.id, title: `${s.no} ${s.title}` }))]}
       counts={{
         craft: assets.craft().length,
         resources: assets.resources().length,

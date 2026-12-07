@@ -17,6 +17,8 @@
 
 import { buildChapterPrompt, type PipelineRole } from './prompts'
 import { currentModel, currentProvider, runAI, type ProviderId } from './provider'
+import { targetFor } from './model-settings'
+import { chapterStage } from './model-types'
 import { aiRuns, chapters, projects, stageStore } from '../repo'
 import { autosOf } from '../gate-ctx'
 import { MIN_VIABLE, gateProgress, STAGE_MAP } from '../stages'
@@ -111,11 +113,12 @@ export async function* autopilot(
   /** 一次调用：跑模型 + 留痕 */
   const call = async (chapterId: string, role: PipelineRole, extra?: string) => {
     const s = buildChapterPrompt(projectId, chapterId, role, extra)
+    const target = targetFor({ stageId: chapterStage(role), role: s.role }, { provider })
     const t0 = Date.now()
     let out = ''
     let ok = true
     try {
-      const r = await runAI(s.prompt, { system: s.system, provider: prov, signal })
+      const r = await runAI(s.prompt, { system: s.system, ...target, signal })
       out = r.text
     } catch (e) {
       ok = false
@@ -125,15 +128,15 @@ export async function* autopilot(
       aiRuns.log({
         project_id: projectId,
         role: `auto/${s.role}`, // 前缀标记：这一条是自主模式写的
-        provider: prov,
-        model,
+        provider: target.provider,
+        model: target.model,
         prompt: s.prompt,
         output: out,
         ok,
         ms: Date.now() - t0,
       })
     }
-    return { text: out, ms: Date.now() - t0 }
+    return { text: out, ms: Date.now() - t0, ...target }
   }
 
   // 本轮已经处理过的章。开了 overwrite 时"有没有正文"不再是筛选条件，
@@ -173,7 +176,7 @@ export async function* autopilot(
       // ① 写手
       let r = await call(ch.id, '写手')
       let body = r.text.trim()
-      yield { t: 'role', no: ch.no, role: '写手', ms: r.ms, chars: body.length }
+      yield { t: 'role', no: ch.no, role: '写手', ms: r.ms, chars: body.length, provider: r.provider, model: r.model }
       chapters.update(ch.id, { body, status: '已生成' })
 
       // ② 审稿人 ↔ 修订师，直到判通过或用尽返修预算
@@ -183,14 +186,14 @@ export async function* autopilot(
         r = await call(ch.id, '审稿人', REVIEW_VERDICT)
         const issues = stripVerdict(r.text)
         verdict = parseVerdict(r.text, ['通过', '返修']) ?? '返修'
-        yield { t: 'role', no: ch.no, role: '审稿人', ms: r.ms, chars: issues.length }
+        yield { t: 'role', no: ch.no, role: '审稿人', ms: r.ms, chars: issues.length, provider: r.provider, model: r.model }
         yield { t: 'verdict', no: ch.no, role: '审稿人', verdict }
         chapters.update(ch.id, { review: issues, status: '审校中' })
         if (verdict === '通过') break
 
         r = await call(ch.id, '修订师', issues)
         body = r.text.trim()
-        yield { t: 'role', no: ch.no, role: '修订师', ms: r.ms, chars: body.length }
+        yield { t: 'role', no: ch.no, role: '修订师', ms: r.ms, chars: body.length, provider: r.provider, model: r.model }
         chapters.update(ch.id, { body })
       }
 
@@ -208,7 +211,7 @@ export async function* autopilot(
 
       // ④ 记录员 → 摘要。这是唯一会污染真相源的一步，所以单独给开关
       r = await call(ch.id, '记录员')
-      yield { t: 'role', no: ch.no, role: '记录员', ms: r.ms, chars: r.text.length }
+      yield { t: 'role', no: ch.no, role: '记录员', ms: r.ms, chars: r.text.length, provider: r.provider, model: r.model }
       if (opts.autoSummary) {
         chapters.update(ch.id, { summary: r.text.trim() })
         yield { t: 'wrote', no: ch.no, field: 'summary', chars: r.text.trim().length }
@@ -222,7 +225,7 @@ export async function* autopilot(
       if (opts.stopOnReaderDrop) {
         r = await call(ch.id, '读者模型', READER_VERDICT)
         const v = parseVerdict(r.text, ['追更', '观望', '弃书']) ?? '观望'
-        yield { t: 'role', no: ch.no, role: '读者模型', ms: r.ms, chars: r.text.length }
+        yield { t: 'role', no: ch.no, role: '读者模型', ms: r.ms, chars: r.text.length, provider: r.provider, model: r.model }
         yield { t: 'verdict', no: ch.no, role: '读者模型', verdict: v }
         if (v === '弃书') {
           yield { t: 'pause', no: ch.no, reason: '读者模型判定会弃书 —— 停下来等人看' }

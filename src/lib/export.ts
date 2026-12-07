@@ -14,6 +14,7 @@ import {
 import { STAGES, STAGE_MAP, gateProgress } from './stages'
 import { autosOf } from './gate-ctx'
 import { venueOf } from './route'
+import { exportDirectory } from './export-path'
 
 /**
  * 导出成 markdown 快照，写到仓库内的 export/<书名>/。
@@ -65,7 +66,7 @@ function fieldsToMd(stageId: string, data: Record<string, unknown>): string {
 export function exportProject(projectId: string, outRoot?: string): { dir: string; files: string[] } {
   const p = projects.get(projectId)
   if (!p) throw new Error('作品不存在')
-  const dir = path.join(outRoot ?? path.join(process.cwd(), 'export'), safe(p.title))
+  const dir = exportDirectory(outRoot ?? process.env.TENON_EXPORT_DIR ?? path.join(process.cwd(), 'export'), p.title)
   fs.rmSync(dir, { recursive: true, force: true })
   const files: string[] = []
   const write = (rel: string, body: string) => {
