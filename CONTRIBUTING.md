@@ -54,9 +54,9 @@ Signing is opt-in. Do not automatically use a developer's personal keychain iden
 
 ## Dependency maintenance
 
-Next.js stays on 15.x, with a minimum version of 15.5.27 to include upstream [Windows RCE](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) and [cache poisoning](https://github.com/vercel/next.js/security/advisories/GHSA-4jqv-mc3x-m676) fixes.
+Next.js stays on 15.x, with a minimum version of 15.5.29 to include upstream fixes for [Windows RCE](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36), [cache poisoning](https://github.com/vercel/next.js/security/advisories/GHSA-4jqv-mc3x-m676), [Image Optimization SVG RCE](https://github.com/advisories/GHSA-2464-fhr4-w9xw), [Server Actions DoS](https://github.com/advisories/GHSA-p3m5-59mp-jv5r), [SVG rejection bypass](https://github.com/advisories/GHSA-7qx7-33qx-rqx2), [Edge runtime cookie exposure](https://github.com/advisories/GHSA-f3mh-rxg3-f5g2), and [self-hosted response injection](https://github.com/advisories/GHSA-pc58-hwjq-p385).
 
-Next.js 15.5.27 still pins PostCSS 8.4.31. The targeted `next.postcss` override uses `^8.5.29` to include the [source-map disclosure fix](https://github.com/postcss/postcss/security/advisories/GHSA-fxqj-rqcc-2cmp). Remove it only after confirming the Next.js dependency itself includes the fix and rerunning the relevant checks.
+Next.js 15.5.29 still pins PostCSS 8.4.31. The targeted `next.postcss` override uses `^8.5.29` to include the [source-map disclosure fix](https://github.com/postcss/postcss/security/advisories/GHSA-fxqj-rqcc-2cmp). Remove it only after confirming the Next.js dependency itself includes the fix and rerunning the relevant checks.
 
 Run `npm audit --omit=dev` after dependency changes. Audit covers known npm advisories; it does not establish writing quality, verify real model calls, or replace installer startup checks. Restore package manifests and the lockfile together when rolling back.
 

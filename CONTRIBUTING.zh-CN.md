@@ -65,10 +65,9 @@ macOS 应用签名/公证与 Windows 签名需要实际凭据。构建默认不�
 
 ## 安全依赖维护
 
-Next.js 保持 15.x，最低版本为 15.5.27，涵盖上游的 [Windows 远程代码执行修复](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36)
-和 [缓存污染修复](https://github.com/vercel/next.js/security/advisories/GHSA-4jqv-mc3x-m676)。此调整影响开发服务、生产服务和构建，不修改 AI 后端、项目数据或业务规则。
+Next.js 保持 15.x，最低版本为 15.5.29，涵盖上游的 [Windows 远程代码执行修复](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36)、[缓存污染修复](https://github.com/vercel/next.js/security/advisories/GHSA-4jqv-mc3x-m676) 以及 `15.5.29` 的安全修复（[GHSA-2464-fhr4-w9xw](https://github.com/advisories/GHSA-2464-fhr4-w9xw)、[GHSA-p3m5-59mp-jv5r](https://github.com/advisories/GHSA-p3m5-59mp-jv5r)、[GHSA-7qx7-33qx-rqx2](https://github.com/advisories/GHSA-7qx7-33qx-rqx2)、[GHSA-f3mh-rxg3-f5g2](https://github.com/advisories/GHSA-f3mh-rxg3-f5g2)、[GHSA-pc58-hwjq-p385](https://github.com/advisories/GHSA-pc58-hwjq-p385)）。此调整影响开发服务、生产服务和构建，不修改 AI 后端、项目数据或业务规则。
 
-Next.js 15.5.27 的 npm 元数据仍固定依赖 PostCSS 8.4.31。因此 `package.json` 对 `next` 下的 `postcss`
+Next.js 15.5.29 的 npm 元数据仍固定依赖 PostCSS 8.4.31。因此 `package.json` 对 `next` 下的 `postcss`
 定向覆盖为 `^8.5.29`，处理旧版 PostCSS 的 [源码映射文件读取漏洞](https://github.com/postcss/postcss/security/advisories/GHSA-fxqj-rqcc-2cmp)。
 与升级到 Next.js 新主版本相比，这种方式保留现有 App Router 配置；代价是需要维护这项覆盖。
 后续升级 Next.js 时，确认其依赖已包含修复，再删除覆盖。
