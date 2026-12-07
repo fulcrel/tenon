@@ -1,8 +1,25 @@
-# Tenon · 榫
+<h1 align="center">Tenon · 榫</h1>
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+<p align="center">
+  <strong>A local-first desktop workspace for long-form fiction — 46-stage planning workflow, hard review gates, layered summary memory, and local Ollama AI.</strong>
+</p>
 
-A local workspace for long-form fiction: develop an idea, build a consistent outline, turn it into daily writing tasks, and finish the book.
+<p align="center">
+  <a href="https://github.com/fulcrel/tenon/actions/workflows/ci.yml"><img src="https://github.com/fulcrel/tenon/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="License: AGPL-3.0-only" /></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D22.12-brightgreen" alt="Node.js 22.12+" />
+  <img src="https://img.shields.io/badge/local--first-Ollama%20%2B%20SQLite-d0503e" alt="Local-First: Ollama + SQLite" />
+</p>
+
+<p align="center">
+  <strong>English</strong> ·
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="https://github.com/fulcrel/tenon/releases">Releases</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/workspace-overview.png" alt="Tenon Workspace — 46-Stage Pipeline, Minimum-Viable Tenon Gates, and Truth Source Ledger (synthetic demo data)" width="100%" />
+</p>
 
 Tenon grew out of the author's real **AI长篇网络小说创作委员会** writing practice. Its role separation, persistent story state, review gates, and summary-based memory come from that workflow. The application keeps its own assets; it does not depend on the author's private notes or include their manuscripts.
 
@@ -13,6 +30,10 @@ The current interface and built-in writing prompts are in Chinese. Project docum
 Books, outlines, settings, and AI call records live in a local SQLite database. New installations use **Ollama** and enable **local-only mode**. This mode rejects cloud backends, non-loopback Ollama addresses, and Ollama cloud models, including aliases, by checking their remote properties before sending a prompt. An unavailable model produces an error rather than a cloud fallback.
 
 Cloud backends remain optional: Claude CLI, Codex CLI, and Anthropic API. Enabling them requires explicitly turning off local-only mode. Calls may include settings, outlines, summaries, and the current chapter for review or revision. Choose them only when sending that material to the provider is intended.
+
+<p align="center">
+  <img src="docs/assets/settings-local-models.png" alt="Tenon Settings — Local-Only Privacy Guard and Ollama Backend Configuration" width="100%" />
+</p>
 
 ## Desktop installation
 
@@ -57,6 +78,10 @@ Tenon contains 46 stages across author preparation, project planning, worldbuild
 **Manual AI output requires an author acceptance action.** Explicitly enabled autonomous writing is the exception: it writes generated chapters, checks its preflight requirements and chapter gates, and records calls with an `auto/` role prefix. It does not bypass the hard gates.
 
 The memory layer uses the previous three chapter summaries instead of rereading earlier prose. Review, revision, and reader roles can still receive the current chapter.
+
+<p align="center">
+  <img src="docs/assets/stage-console.png" alt="Tenon Stage Console — Concept Scorecard, Automatic and Manual Tenon Gates, and Role Actions (synthetic demo data)" width="100%" />
+</p>
 
 ## Development
 
@@ -126,3 +151,7 @@ Copyright (C) 2026 heyudev. Licensed under the [GNU Affero General Public Licens
 - **Your writing belongs to you**: novels, outlines, worldbuilding notes, and other creative works created or stored with Tenon remain 100% owned by their authors and are not subject to the AGPLv3 license of this software.
 - **Commercial licensing**: for closed-source redistribution, commercial packaging, or proprietary hosted services outside AGPLv3, contact the copyright holder via [GitHub](https://github.com/fulcrel/tenon).
 - Bundled dependency licenses remain preserved in the desktop server and Electron distribution.
+
+## Related projects
+
+- [fulcrel/mindskill](https://github.com/fulcrel/mindskill) — Auditable, testable persona compiler for AI agents (MIT).

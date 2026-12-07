@@ -1,8 +1,25 @@
-# 榫 · Tenon
+<h1 align="center">榫 · Tenon</h1>
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+<p align="center">
+  <strong>本地长篇小说创作工作台 —— 46 环节规划流程、硬门禁判据、分层摘要记忆与默认本机 Ollama AI。</strong>
+</p>
 
-本地长篇小说创作工作台：从创意与立项，推进到大纲、日更和完结。
+<p align="center">
+  <a href="https://github.com/fulcrel/tenon/actions/workflows/ci.yml"><img src="https://github.com/fulcrel/tenon/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="License: AGPL-3.0-only" /></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D22.12-brightgreen" alt="Node.js 22.12+" />
+  <img src="https://img.shields.io/badge/local--first-Ollama%20%2B%20SQLite-d0503e" alt="Local-First: Ollama + SQLite" />
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> ·
+  <strong>简体中文</strong> ·
+  <a href="https://github.com/fulcrel/tenon/releases">安装包下载</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/workspace-overview.png" alt="榫 Tenon 项目工作台 —— 46 环节创作管线、最小可动笔集合与真相源总览（合成示例数据）" width="100%" />
+</p>
 
 整个项目的设计来源于作者真实使用的 **AI长篇网络小说创作委员会**。角色分工、状态记录、审校门禁和摘要记忆都来自这套实践。应用自带运行资产，不依赖作者个人笔记目录，也不附带作者的小说正文。
 
@@ -15,6 +32,10 @@
 该模式只允许本机 Ollama 地址，拦截云端后端，并在发送提示词前核实模型的远端属性，拒绝 Ollama 云模型及其别名。核实失败或模型不可用时直接报告错误，不自动转用云端。
 
 Claude CLI、Codex CLI 和 Anthropic API 仍是可选后端，需要明确关闭仅本机模式。云端调用可能包含作品设定、大纲、摘要，审稿和修订还会包含当前章正文。选择时需明确接受将这些材料交给对应服务。
+
+<p align="center">
+  <img src="docs/assets/settings-local-models.png" alt="榫 Tenon 设置页 —— 仅本机隐私防线与本地 Ollama 模型管理" width="100%" />
+</p>
 
 ## 安装包
 
@@ -57,6 +78,10 @@ Claude CLI、Codex CLI 和 Anthropic API 仍是可选后端，需要明确关闭
 **默认 AI 产出需要作者点击「采纳」。** 显式开启「自主续写」是唯一例外：直接写入章节，保留开跑前检查、逐章门禁和 `auto/` 调用记录，不绕过硬项。
 
 章节记忆只取近三章摘要，不回读前文正文。审稿、修订和读者角色仍会读取当前章正文。
+
+<p align="center">
+  <img src="docs/assets/stage-console.png" alt="榫 Tenon 环节控制台 —— 立项评分卡、系统判/人工门禁与委员会角色动作（合成示例数据）" width="100%" />
+</p>
 
 ## 源码开发
 
@@ -126,3 +151,7 @@ Copyright (C) 2026 heyudev。本项目采用 [GNU Affero General Public License 
 - **作品版权归作者所有**：你使用榫创作或保存的小说、大纲、设定等全部内容归作者本人所有，不受本软件 AGPLv3 协议约束。
 - **商业授权**：如需闭源分发、打包商业发行或搭建闭源托管服务，请通过 [GitHub](https://github.com/fulcrel/tenon) 联系版权人获取商业许可。
 - 桌面服务器与 Electron 发行物继续保留其上游依赖的许可文件。
+
+## 相关项目
+
+- [fulcrel/mindskill](https://github.com/fulcrel/mindskill) — 可审计、可评测的 AI Agent 人格与技能编译器（MIT）。
