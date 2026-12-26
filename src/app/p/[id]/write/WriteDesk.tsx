@@ -151,9 +151,10 @@ export default function WriteDesk({
                   className="min-w-0 flex-1 bg-transparent text-[18px] font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-[var(--text-faint)]"
                 />
                 <select
+                  aria-label="章节状态"
                   value={cur.status}
                   onChange={(e) => save({ status: e.target.value })}
-                  className="h-7 cursor-pointer rounded-[2px] border border-[var(--line)] bg-transparent px-2 text-[14px]"
+                  className="h-8 cursor-pointer rounded-[2px] border border-[var(--line)] bg-transparent px-2 text-[14px]"
                 >
                   {['待规划', '已规划', '已生成', '审校中', '已通过', '已发布'].map((s) => (
                     <option key={s} value={s}>

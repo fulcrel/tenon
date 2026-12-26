@@ -49,9 +49,10 @@ export default function ProjectHeader({ project: p }: { project: Project }) {
           ))}
         </select>
         <select
+          aria-label="作品状态"
           defaultValue={p.status}
           onChange={(e) => updateProject(p.id, { status: e.target.value })}
-          className="h-7 flex-none cursor-pointer rounded-[2px] border border-[var(--line)] bg-transparent px-2 text-[14px]"
+          className="h-8 flex-none cursor-pointer rounded-[2px] border border-[var(--line)] bg-transparent px-2 text-[14px]"
         >
           {STATUS.map((s) => (
             <option key={s} value={s}>
