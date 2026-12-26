@@ -36,16 +36,16 @@ src/lib/
   schema.sql     数据库结构：资产层（跨书共享）+ 项目层（每本书自包含）
   stages.ts      ★ 系统脊柱：46 个环节的声明式定义（字段/门禁/方法论/AI 动作）。纯数据，客户端服务端共用
   checks.ts      门禁的可判定项：从库里算，三态（过/不过/数据不足）。gate-ctx.ts 是它的装配入口
-  platform.ts    阵地全景（运营商 × 频道）；genre.ts 类型与频道契约；route.ts 按阵地×类型裁剪必经环节
+  platform.ts    中立写作节奏预设（快节奏/长线/情感驱动/自由长篇，向后兼容旧 ID）；genre.ts 类型与主轴契约；route.ts 按预设×类型裁剪环节
   repo.ts        数据访问，服务端专用（引它的文件不能是 'use client'）
   actions.ts     server actions
   export.ts      导出成 markdown
   ai/
-    provider.ts  四个后端：claude-cli / codex-cli / anthropic-api / ollama
+    provider.ts  三大类七个后端：本地模型（ollama / local-openai）、本机 AI 订阅 CLI（claude-cli / codex-cli / gemini-cli）、自定义 API（openai-api / anthropic-api）
     memory.ts    分层记忆 L0–L4 装配
     prompts.ts   角色系统提示词 + 每个环节/流水线角色的提示词构造
 src/app/
-  (hub)/         资产层页面：方法论库 / 阵地库 / 术语表 / 系统全貌 / 设置
+  (hub)/         资产层与全局页面：方法论库 / 术语表 / 系统全貌 / 设置
   p/[id]/        项目工作区：总览 / s/[stage] 环节 / write 日更台
   api/ai         SSE 流式 AI 调用；api/export 导出
 src/components/
@@ -56,8 +56,6 @@ scripts/
   import.mjs     从一个 markdown 小说项目目录提取成一本书
 seed/
   assets.json    资产层种子：核心资源五要素。系统自有 schema
-archive/
-  rule-engine-snapshot.json   规则引擎退役前的快照（400 规则 / 105 因果边）。留底用，seed 不读它
 ```
 
 ## 加环节 / 改环节
@@ -113,7 +111,7 @@ archive/
 - 选中态是「坐进槽里」不是「浮起来」：`Segmented` 的滑块用 `inset` 描边，不用投影。
 - `prefers-reduced-motion` 下全局把 transition 压到 0.01ms，别单独再写一份。
 
-**两栏页的骨架**（方法论库 / 阵地库 / 术语表都是这个形）
+**两栏页的骨架**（方法论库 / 术语表都是这个形）
 
 ```
 <div className="flex h-full flex-col">            ← 不要 h-dvh，外层 main 已经定高
@@ -154,7 +152,7 @@ archive/
    `craft.mjs`——那一层只放提取出来的可执行判据（阈值 / 判据 / 决策流程 / 失效模式）。
    写不成判据的内容不进系统。
 7. **本机模式不得转用云端。** 三条调用链（手动 / 访谈 / 自主）共用模型路由，记录实际后端和模型。
-   Ollama 的云模型与别名也按远端属性拦截，不因地址是 localhost 就认定模型在本机。
+   仅本机模式只允许本机回环地址的 `ollama` 与 `local-openai`；Ollama 的云模型与别名按远端属性拦截，不因地址是 localhost 就认定模型在本机；本机模式下不对外部 API 端点发探测请求。
 
 ## 文档与桌面版
 

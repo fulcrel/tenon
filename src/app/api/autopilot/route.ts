@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { DEFAULT_OPTS, autopilot, isComplete, preflight, type AutopilotOpts } from '@/lib/ai/autopilot'
+import { experimentalAutopilotEnabled } from '@/lib/ai/model-settings'
 import type { ProviderId } from '@/lib/ai/provider'
 
 // 自主续写可能连跑很多章，给足时长
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
   const pre = preflight(projectId)
   const done = isComplete(projectId)
   return Response.json({
+    enabled: experimentalAutopilotEnabled(),
     ok: pre.ok,
     reasons: pre.reasons,
     pending: pre.pending.filter((c) => !c.body?.trim()).length,
@@ -23,6 +25,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!experimentalAutopilotEnabled()) {
+    return Response.json(
+      { error: '「自主续写」为实验性功能，默认关闭；请先在「设置 → 高级与实验性设置」中开启。' },
+      { status: 403 },
+    )
+  }
   const body = (await req.json()) as {
     projectId: string
     opts?: Partial<AutopilotOpts>

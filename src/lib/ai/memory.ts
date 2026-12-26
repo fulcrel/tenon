@@ -1,6 +1,6 @@
 import { cast, chapters, locks, projects, stageStore, threads, volumes } from '../repo'
 import type { Chapter, Project } from '../types'
-import { VENUE_MAP } from '../platform'
+import { resolveVenue } from '../platform'
 import { CHANNELS } from '../genre'
 
 /**
@@ -25,7 +25,8 @@ export function L0(projectId: string): string {
   const power = st['c2-power'].data
   const lv = rows(power.levels)
 
-  let out = `【L0 创作圣经】\n书名：${p.title}｜平台：${p.platform}\n`
+  const v = resolveVenue(p.venue)
+  let out = `【L0 创作圣经】\n书名：${p.title}｜写作节奏：${v.name}\n`
   out += line('一句话卖点', p.logline)
   out += line('开场画面', core.scene)
 
@@ -153,21 +154,21 @@ export function L4(ch: Chapter, projectId: string): string {
   return out
 }
 
-/** 阵地硬约束（进每一次生成与审校） */
+/** 写作节奏与叙事硬约束（进每一次生成与审校） */
 export function platformRules(project: Project): string {
-  const v = VENUE_MAP[project.venue ?? ''] ?? VENUE_MAP['fanqie-m']
+  const v = resolveVenue(project.venue)
   const ch = CHANNELS[v.channel]
-  return `\n【阵地硬约束 · ${v.name}】
+  return `\n【写作节奏约束 · ${v.name}】
 ${v.hardRules.map((r) => `· ${r}`).join('\n')}
 单章 ${v.words[0]}-${v.words[1]} 字（${v.wordsNote}）。
-爽点红线：连续 ≥${v.maxBeatGap} 章无中爽及以上即超线；蓄能耐受窗口 ${v.tensionWindow} 章。
-读者：${v.readers}
+推进红线：连续 ≥${v.maxBeatGap} 章无中爽及以上即超线；蓄能耐受窗口 ${v.tensionWindow} 章。
+阅读预期：${v.readers}
 
-【频道读者契约 · ${v.channel}】
+【主轴契约 · ${v.channel}】
 ${ch.contract}
 快感来源：${ch.pleasures.join('、')}
 主轴：${ch.spine}
-雷区（命中即掉数据）：${ch.mines.join('；')}
+雷区（命中易流失读者）：${ch.mines.join('；')}
 主角不可让渡：${ch.protagonist.join('；')}`
 }
 

@@ -1,5 +1,5 @@
 import { GENRE_MAP, type ChannelId, type VenueId } from './genre'
-import { VENUE_MAP } from './platform'
+import { resolveVenue } from './platform'
 import { STAGES, weightOf, type Stage, type Weight } from './stages'
 import type { Project } from './types'
 
@@ -15,7 +15,7 @@ function archetypesOf(genreId: string | null) {
 }
 
 export function venueOf(p: Project) {
-  return VENUE_MAP[p.venue ?? ''] ?? VENUE_MAP['fanqie-m']
+  return resolveVenue(p.venue)
 }
 
 export function ctxOf(p: Project): RouteCtx {

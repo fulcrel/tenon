@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { assets, projects } from '@/lib/repo'
 import { LAYERS, STAGES, MIN_VIABLE, isSequential } from '@/lib/stages'
 import { ARCHETYPES, CHANNELS, ENTRIES, GENRES } from '@/lib/genre'
-import { DIMENSIONS, OPERATORS, VENUES } from '@/lib/platform'
+import { VENUES } from '@/lib/platform'
 import { GLOSSARY } from '@/lib/glossary'
 import { CHECKS } from '@/lib/checks'
 import { Chip, Eyebrow } from '@/components/ui'
@@ -34,7 +34,7 @@ export default function OverviewPage() {
         资产层是跨书共享的库存，框架层是一张完整的地图，项目层是从地图上裁出来的一条路。
         <br />
         <span className="text-[var(--text-faint)]">
-          三个参数（阵地 × 频道 × 类型）决定怎么裁；门禁决定哪一步算走完了。
+          写作节奏与题材类型决定后台的默认检查重点；平时无需面对全部 46 个环节，按需展开即可。
         </span>
       </p>
 
@@ -46,7 +46,7 @@ export default function OverviewPage() {
           hue={265}
           items={[
             { t: '核心资源参考', v: `${assets.resources().length} 种`, d: '五要素：产生源头 / 流动路径 / 沉淀形态 / 黑市形态 / 世界观类比' },
-            { t: '阵地库', v: `${VENUES.length} 阵地 / ${Object.keys(OPERATORS).length} 运营商`, d: `${DIMENSIONS.length} 个维度的运营全景，会变的数值只标"你要去查什么"`, href: '/platforms' },
+            { t: '写作节奏预设', v: `${VENUES.length} 套`, d: '快节奏连载 / 长线连载 / 情感与关系驱动 / 自由长篇，自动匹配章长与推进红线' },
             { t: '方法论库', v: `${craft.length} 张卡`, d: '全是可执行判据：阈值 / 决策流程 / 失效模式', href: '/craft' },
             { t: '术语表', v: `${GLOSSARY.length} 条`, d: '这套系统的黑话。环节页会自动列出本环节出现过的词', href: '/glossary' },
           ]}
@@ -86,10 +86,10 @@ export default function OverviewPage() {
         <div className="mt-4 grid grid-cols-3 gap-3">
           {[
             {
-              t: '阵地',
+              t: '写作节奏',
               n: VENUES.length,
-              d: '运营商 × 频道，是一个单元不是两个选项。定商业模型、字数、爽点红线、定生死的窗口',
-              e: VENUES.slice(0, 4).map((v) => v.name).join(' · ') + ' …',
+              d: '中立的连载与长篇结构预设，决定单章目标字数、推进密度与审稿重点，不绑定具体商业平台',
+              e: VENUES.map((v) => v.name).join(' · '),
             },
             {
               t: '频道',

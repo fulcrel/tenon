@@ -1,6 +1,6 @@
 import { assets, cast, chapters, metrics, projects, stageStore, threads, volumes } from '../repo'
 import { STAGE_MAP } from '../stages'
-import { VENUE_MAP } from '../platform'
+import { resolveVenue } from '../platform'
 import { assemble, L0, L1, L2, L3, L4, platformRules } from './memory'
 
 /* ══════════ 角色系统提示词 ══════════ */
@@ -121,8 +121,8 @@ export function buildStagePrompt(projectId: string, stageId: string, actionId: s
   const action = stage.ai?.find((a) => a.id === actionId)
   const role = action?.role ?? '总策划'
 
-  const v = VENUE_MAP[p.venue ?? ''] ?? VENUE_MAP['fanqie-m']
-  const head = `作品《${p.title}》｜阵地：${v.name}（${v.channel}）${p.logline ? `｜卖点：${p.logline}` : ''}\n当前环节：${stage.no} ${stage.title} —— ${stage.purpose}\n`
+  const v = resolveVenue(p.venue)
+  const head = `作品《${p.title}》｜写作节奏：${v.name}（${v.channel}）${p.logline ? `｜卖点：${p.logline}` : ''}\n当前环节：${stage.no} ${stage.title} —— ${stage.purpose}\n`
   const core = `\n【本书的核心创意】\n${coreBrief(projectId)}\n`
   const craft = craftBrief(stage.craft)
   const gate = `\n\n【本环节门禁（你的产出必须能过这些）】\n${stage.gate.map((g) => `· ${g.text}${g.hard ? ' 【硬项】' : ''}`).join('\n')}`
@@ -161,7 +161,7 @@ export function buildStagePrompt(projectId: string, stageId: string, actionId: s
 句子里必须站着一个人。只描述世界不算卖点——读者跟的是人，不是设定。
 每个变体后面附三条自评：可传播（能否被原样转述）/ 自展开（听者会追问什么）/ 有主角位（句子里那个人想要的东西具体吗）。
 然后按立项评分卡十项给每个变体打分（0-2 分/项）并给总分，推荐得分最高的一个。
-最后给 3 个书名候选：${VENUE_MAP[p.venue ?? '']?.name.includes('番茄') ? '番茄向——书名直接把冲突和身份摆出来' : '起点向——可留一层势，但简介第一行必须让人看见那个人要什么'}。
+最后给 3 个书名候选：${v.pacing === 'fast' ? '快节奏向——书名直接把冲突和身份摆出来' : '长线向——可留一层势，但简介第一行必须让人看见那个人要什么'}。
 
 核心创意：
 ${coreBrief(projectId)}`
@@ -179,7 +179,7 @@ ${coreBrief(projectId)}`
       body = `为这个世界确定 1-2 种核心资源，每种按五要素做深：产生源头 / 流动路径 / 沉淀形态 / 黑市形态 / 世界观类比。
 另外给两条硬约束：① 总量与再生速率（防数值膨胀的锚）；② 主角的获取路径差——主角拿到这种资源的方式与常人有何结构性不同，以及这条路径逼他付出什么。
 资源存在的意义是制造人与人之间争夺的理由——写完检查：这套资源有没有让至少两拨人有了非争不可的动机？没有就是装饰。
-提示：${VENUE_MAP[p.venue ?? '']?.name.includes('番茄') ? '番茄偏爱可量化的无形资源（数值可见＝爽点可见）' : '起点偏爱守恒严格的有形资源体系（审计快感）'}。
+提示：${v.pacing === 'fast' ? '快节奏连载偏爱可量化的无形资源（数值可见＝兑现可见）' : '长线连载偏爱守恒严格的有形资源体系（逻辑审计快感）'}。
 
 核心创意：
 ${coreBrief(projectId)}`
@@ -261,9 +261,9 @@ ${vs.map((v) => `${v.vid}《${v.title}》｜目标：${v.goal ?? '未定'}｜层
 
 纪律：
 · 只写事件粒度，不写场景细节。
-· ${VENUE_MAP[p.venue ?? '']?.name.includes('番茄') ? '番茄排期：每章一个微爽点，每 3 章一个中爽点，每 20-30 章一个卷级大爽点' : '起点排期：每 2-3 章一个中爽点，大爽点前允许 5-8 章蓄能，但蓄能期必须有进展感'}。
+· ${v.pacing === 'fast' ? '快节奏排期：每章一个微爽点，每 3 章一个中爽点，每 20-30 章一个卷级大爽点' : `长线排期：每 2-3 章一个中爽点，大爽点前允许 ${v.tensionWindow} 章左右蓄能，但蓄能期必须有进展感`}。
 · 连续 3 章不得用同型钩子。
-· ⚠ 排期自检看总量会漏，必须看间隔：${VENUE_MAP[p.venue ?? '']?.name.includes('番茄') ? '不得出现连续 ≥3 章无中爽及以上' : '不得出现连续 ≥8 章无中爽及以上'}。写完后自己扫一遍最大间隔并报告。
+· ⚠ 排期自检看总量会漏，必须看间隔：不得出现连续 ≥${v.maxBeatGap} 章无中爽及以上。写完后自己扫一遍最大间隔并报告。
 
 卷结构：
 ${vs.map((v) => `${v.vid}《${v.title}》｜${v.goal ?? ''}｜高潮：${v.climax ?? '未定'}`).join('\n') || '（尚未建卷）'}
@@ -337,7 +337,7 @@ export function buildChapterPrompt(
   const p = projects.get(projectId)!
   const ch = chapters.get(chapterId)!
   const ctx = assemble(projectId, { chapterNo: ch.no, chapter: ch })
-  const v = VENUE_MAP[p.venue ?? ''] ?? VENUE_MAP['fanqie-m']
+  const v = resolveVenue(p.venue)
   const words = `${v.words[0]}-${v.words[1]}`
 
   switch (role) {
@@ -423,7 +423,7 @@ ${ch.body ?? ''}
       return {
         role: '读者模型',
         system: ROLES.读者模型.system,
-        prompt: `你是「${VENUE_MAP[p.venue ?? '']?.name ?? '免费阅读平台'}」上的一个普通读者。你没有看过任何设定文档，你只读到过这本书前面的章节和现在这一章。
+        prompt: `你是一位偏好「${v.name}」的普通读者。你没有看过任何设定文档，你只读到过这本书前面的章节和现在这一章。
 
 ${L3(projectId, ch.no)}
 

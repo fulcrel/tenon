@@ -8,9 +8,9 @@ import { Eyebrow, cx } from '@/components/ui'
 const KINDS = [
   { id: 'principle', label: '原则', desc: '公理层与决策纪律——冲突时以此为准' },
   { id: 'craft', label: '技法', desc: '每个环节的可执行判据' },
-  { id: 'platform', label: '平台约束', desc: '硬门禁，不是建议' },
+  { id: 'platform', label: '节奏约束', desc: '不同写作节奏的章长与推进参考' },
   { id: 'checklist', label: '门禁清单', desc: '四道关口，按顺序把守' },
-  { id: 'role', label: '委员会角色', desc: '按分档调用，别每次全员上' },
+  { id: 'role', label: 'AI 角色分工', desc: '写作、审稿、修订与记录的职责边界' },
 ] as const
 
 export default function CraftLibrary({ cards }: { cards: CraftCard[] }) {

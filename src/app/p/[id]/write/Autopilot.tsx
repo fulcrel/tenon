@@ -92,7 +92,7 @@ export default function Autopilot({ projectId }: { projectId: string }) {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="display text-[18px]">自主续写</h2>
         <span className="text-[12px] text-[var(--text-faint)]">
-          整个委员会不经人手把排定的章节写完
+          实验性：按多角色流水线自动推进已排定的章节
         </span>
       </div>
 

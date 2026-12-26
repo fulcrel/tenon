@@ -25,13 +25,18 @@
 
 当前界面和内置创作提示词使用中文。项目说明默认英文，提供对应中文版。
 
-## 本地与作品数据
+## 本地隐私与多元 AI 接入
 
 作品、大纲、设置和 AI 调用记录保存在本机 SQLite 数据库。首次使用默认选择 **Ollama** 并开启 **仅本机模式**。
 
-该模式只允许本机 Ollama 地址，拦截云端后端，并在发送提示词前核实模型的远端属性，拒绝 Ollama 云模型及其别名。核实失败或模型不可用时直接报告错误，不自动转用云端。
+仅本机模式只允许本机回环地址的本地模型服务——包括 **Ollama** 与 **本地 OpenAI 兼容服务**（LM Studio / llama.cpp / vLLM / MLX-LM 等）——拦截所有外部后端与重定向，并在发送提示词前核实 Ollama 模型的远端属性，拒绝云模型及其别名。核实失败或模型不可用时直接报告错误，不自动转用云端。
 
-Claude CLI、Codex CLI 和 Anthropic API 仍是可选后端，需要明确关闭仅本机模式。云端调用可能包含作品设定、大纲、摘要，审稿和修订还会包含当前章正文。选择时需明确接受将这些材料交给对应服务。
+在设置页明确关闭「仅使用本机模型」后，还可灵活接入：
+
+- **本机 AI 订阅（本地 CLI）**：**Claude CLI**、**Codex CLI**、**Gemini CLI**，直接复用本机已登录的订阅态，无需额外 API Key。
+- **自定义 API**：**自定义 OpenAI 兼容 API**（OpenAI / DeepSeek / 通义千问 / OpenRouter / 任意自建网关）与 **Anthropic / 兼容 API**，支持在设置页直接配置 Base URL 与 API Key（仅存本机 SQLite，前端只展示脱敏尾号，也可由环境变量提供）。
+
+外部调用可能包含作品设定、大纲、摘要，审稿和修订还会包含当前章正文。选择时需明确接受将这些材料交给对应服务。
 
 <p align="center">
   <img src="docs/assets/settings-local-models.png" alt="榫 Tenon 设置页 —— 仅本机隐私防线与本地 Ollama 模型管理" width="100%" />
@@ -67,7 +72,7 @@ Claude CLI、Codex CLI 和 Anthropic API 仍是可选后端，需要明确关闭
 
 ## 创作流程
 
-系统包含 46 个环节，覆盖作者准备、立项、世界观、人物、叙事、结构、生产、运营、完结和救火协议。平台、频道与类型裁剪当前作品的路线，7 项最小可动笔要求明确什么时候可以开始第一章。
+日常界面保持极简：单屏建书后可直接通过 4 问访谈生成初版设定，或随时进入写作台开始第一章，人物、大纲与伏笔集中管理。底层保留 46 个环节定义、37 条自动判据、55 张方法论卡片与 14 种核心资源参考，默认折叠在「专家模式」与写作指南抽屉中按需调用，不打扰写作心流。内建 4 套中立写作节奏预设（快节奏连载 / 长线连载 / 情感与关系驱动 / 自由长篇），自动匹配章长与推进提示，不绑定具体商业平台。
 
 - 管理总纲、卷纲、事件线、人物、资源系统和伏笔账本。
 - 使用 37 条自动判据与作者判断的主观门禁。
@@ -75,7 +80,7 @@ Claude CLI、Codex CLI 和 Anthropic API 仍是可选后端，需要明确关闭
 - 由不同角色生成、审稿、修订和记录章节状态。
 - 从持久化状态和近期章节摘要装配分层记忆。
 
-**默认 AI 产出需要作者点击「采纳」。** 显式开启「自主续写」是唯一例外：直接写入章节，保留开跑前检查、逐章门禁和 `auto/` 调用记录，不绕过硬项。
+**默认 AI 产出需要作者点击「采纳」。** 「自主续写」默认收在高级设置中的实验性开关里：显式开启后才在写作台显示，直接写入章节时仍保留开跑前检查、逐章门禁和 `auto/` 调用记录，不绕过硬项。
 
 章节记忆只取近三章摘要，不回读前文正文。审稿、修订和读者角色仍会读取当前章正文。
 
@@ -121,10 +126,12 @@ npm run desktop:smoke
 
 | 环境变量 | 用途 |
 |---|---|
-| `TENON_AI_PROVIDER` | 初始后端，默认 `ollama` |
-| `ANTHROPIC_API_KEY` | 仅 Anthropic API 需要 |
+| `TENON_AI_PROVIDER` | 初始后端（`ollama` / `local-openai` / `claude-cli` / `codex-cli` / `gemini-cli` / `openai-api` / `anthropic-api`），默认 `ollama` |
 | `TENON_OLLAMA_URL` | 初始 Ollama 地址，默认 `http://localhost:11434` |
-| `TENON_OLLAMA_KEEPALIVE` | 模型驻留时间，默认 `-1` |
+| `TENON_OLLAMA_KEEPALIVE` | Ollama 模型驻留时间，默认 `-1` |
+| `TENON_LOCAL_OPENAI_URL` | 本地 OpenAI 兼容服务地址，默认 `http://127.0.0.1:1234/v1` |
+| `TENON_OPENAI_BASE_URL` / `OPENAI_API_KEY` | 自定义 OpenAI 兼容 API 的回退地址与密钥 |
+| `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_KEY` | Anthropic / 兼容 API 的回退地址与密钥 |
 | `TENON_AI_TIMEOUT_MS` | 单次调用总时限，默认 900000 毫秒 |
 | `TENON_DB` | 源码版数据库路径 |
 | `TENON_EXPORT_DIR` | 源码版导出目录 |
@@ -132,8 +139,8 @@ npm run desktop:smoke
 Next.js 读取 `.env.local`，seed/import 脚本只读取进程环境变量。自定义数据库时，初始化、导入和启动需使用同一 `TENON_DB`。桌面数据库和导出目录由应用管理。
 
 ```bash
-npm run import -- "<项目目录>" --venue qidian --dry
-npm run import -- "<项目目录>" --venue qidian
+npm run import -- "<项目目录>" --venue long-arc --dry
+npm run import -- "<项目目录>" --venue long-arc
 ```
 
 提取器识别 [`scripts/import.mjs`](scripts/import.mjs) 顶部说明中的 Markdown 约定，默认导入大纲、章标题、摘要、人物和伏笔；正文仅在显式使用 `--with-body` 时导入。未知字段留空并报告。

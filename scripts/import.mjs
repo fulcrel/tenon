@@ -28,17 +28,21 @@ const ROOT = process.cwd()
 const DB_PATH = process.env.TENON_DB ?? path.join(ROOT, 'data', 'tenon.db')
 
 /**
- * 阵地 → 派生的运营商与频道。
- * 阵地是真相源，platform/channel 只是它的派生展示字段——所以这里只收 --venue 一个参数，
- * 不再单独接受 --platform / --channel（那样能导出「venue=fanqie-m 而 platform=起点」的自相矛盾记录）。
+ * 写作节奏预设 → 派生展示名与默认主轴（同时兼容旧版 --venue 参数）。
  * ⚠ 改 src/lib/platform.ts 的 VENUES 时同步这张表。
  */
 const VENUES = {
-  'fanqie-m': ['番茄', '男频'], 'fanqie-f': ['番茄', '女频'],
-  'qimao-m': ['七猫', '男频'], 'qimao-f': ['七猫', '女频'],
-  qidian: ['阅文', '男频'], qdmm: ['阅文', '女频'],
-  hongxiu: ['阅文', '女频'], yunqi: ['阅文', '女频'],
-  jjwxc: ['晋江', '女频'], zongheng: ['纵横', '男频'],
+  'fast-serial': ['快节奏连载', '男频'],
+  'long-arc': ['长线连载', '男频'],
+  'relationship-arc': ['情感与关系驱动', '女频'],
+  freeform: ['自由长篇', '男频'],
+}
+const LEGACY_VENUES = {
+  'fanqie-m': 'fast-serial', 'qimao-m': 'fast-serial',
+  'fanqie-f': 'relationship-arc', 'qimao-f': 'relationship-arc',
+  qidian: 'long-arc', zongheng: 'long-arc',
+  qdmm: 'relationship-arc', hongxiu: 'relationship-arc',
+  yunqi: 'relationship-arc', jjwxc: 'relationship-arc',
 }
 
 const args = process.argv.slice(2)
@@ -240,15 +244,16 @@ const uniqPeople = [...new Map(people.map((p) => [p.name, p])).values()].slice(0
 
 /* ── 汇报 ── */
 const title = flag('title') ?? path.basename(bookDir).replace(/^小说[A-Z]_/, '').replace(/[《》]/g, '')
-const venueId = flag('venue') ?? 'fanqie-m'
-if (!VENUES[venueId]) {
-  console.error(`未知阵地「${venueId}」。可选：${Object.keys(VENUES).join(' / ')}`)
+const rawVenue = flag('venue') ?? 'fast-serial'
+const venueId = VENUES[rawVenue] ? rawVenue : LEGACY_VENUES[rawVenue]
+if (!venueId) {
+  console.error(`未知写作节奏预设「${rawVenue}」。可选：${Object.keys(VENUES).join(' / ')}`)
   process.exit(1)
 }
 const [platform, channel] = VENUES[venueId]
 console.log(`
   提取源：${bookDir}
-  书名：${title}｜阵地：${venueId}（${platform} · ${channel}）｜模式：${withBody ? '⚠ 含正文' : '大纲层（正文位置留空）'}
+  书名：${title}｜节奏预设：${venueId}（${platform} · ${channel}）｜模式：${withBody ? '⚠ 含正文' : '大纲层（正文位置留空）'}
   ─────────────────────────────
   章目录     ${String(chapterFiles.length).padStart(4)} ${textDir ? '（卷号/章号/标题）' : '（未找到「正文」目录）'}
   章节摘要   ${String(summaries.size).padStart(4)} ${recDir ? '' : '（未找到「章节记录」）'}

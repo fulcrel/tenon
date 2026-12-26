@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { projects, stageStore } from '@/lib/repo'
 import { LAYERS, STAGES, gateProgress, isSequential } from '@/lib/stages'
-import { weightsOf } from '@/lib/route'
+import { weightsOf, venueOf } from '@/lib/route'
 import { autosOf } from '@/lib/gate-ctx'
 import { GENRE_MAP } from '@/lib/genre'
 import { Mark, ThemeToggle } from '@/components/shell/bits'
@@ -23,6 +23,7 @@ export default async function ProjectLayout({
   const weights = weightsOf(p)
   const autos = autosOf(id)
   const genre = p.genre ? GENRE_MAP[p.genre] : null
+  const venue = venueOf(p)
 
   const items = STAGES.map((s) => {
     const g = gateProgress(s, states[s.id]?.gate ?? {}, autos)
@@ -59,9 +60,7 @@ export default async function ProjectLayout({
               {p.title}
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--text-faint)]">
-              <span>{p.platform}</span>
-              <span>·</span>
-              <span>{p.channel}</span>
+              <span>{venue.name}</span>
               {genre && (
                 <>
                   <span>·</span>

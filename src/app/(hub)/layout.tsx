@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { projects } from '@/lib/repo'
+import { venueOf } from '@/lib/route'
 import { Mark, NavLink, ThemeToggle } from '@/components/shell/bits'
 import SideShell from '@/components/shell/SideShell'
 
@@ -32,17 +33,16 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 overflow-y-auto px-2.5 pb-4">
           <div className="eyebrow px-2.5 pb-1.5 pt-1">我的书</div>
           {books.map((b) => (
-            <NavLink key={b.id} href={`/p/${b.id}`} badge={b.platform}>
+            <NavLink key={b.id} href={`/p/${b.id}`} badge={venueOf(b).name}>
               {b.title}
             </NavLink>
           ))}
           <NavLink href="/new">＋ 写一本新书</NavLink>
 
-          <div className="eyebrow px-2.5 pb-1.5 pt-5">要用的时候再看</div>
-          <NavLink href="/craft">怎么写 · 方法论</NavLink>
-          <NavLink href="/platforms">发在哪 · 阵地</NavLink>
-          <NavLink href="/glossary">名词解释</NavLink>
-          <NavLink href="/overview">这套系统怎么运转</NavLink>
+          <div className="eyebrow px-2.5 pb-1.5 pt-5">参考资料</div>
+          <NavLink href="/craft">方法论库</NavLink>
+          <NavLink href="/glossary">术语表</NavLink>
+          <NavLink href="/overview">系统全貌</NavLink>
 
           <div className="eyebrow px-2.5 pb-1.5 pt-5">系统</div>
           <NavLink href="/settings">设置</NavLink>

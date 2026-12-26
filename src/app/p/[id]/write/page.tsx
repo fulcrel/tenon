@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { cast, chapters, projects, threads, volumes } from '@/lib/repo'
 import { STAGE_MAP } from '@/lib/stages'
+import { experimentalAutopilotEnabled } from '@/lib/ai/model-settings'
 import WriteDesk from './WriteDesk'
 
 export default async function WritePage({ params }: { params: Promise<{ id: string }> }) {
@@ -15,6 +16,7 @@ export default async function WritePage({ params }: { params: Promise<{ id: stri
       vols={volumes.list(id)}
       people={cast.list(id)}
       items={threads.list(id)}
+      allowAutopilot={experimentalAutopilotEnabled()}
       gates={{
         brief: STAGE_MAP['g1-brief'].gate,
         draft: STAGE_MAP['g2-draft'].gate,

@@ -37,7 +37,7 @@ export default function StageFrame({
 }) {
   const [checked, setChecked] = useState(gate)
   const [card, setCard] = useState<CraftCard | null>(null)
-  const [guide, setGuide] = useState(true)
+  const [guide, setGuide] = useState(false)
   const ai = useAiRun()
   const g = gateProgress(stage, checked, autos)
 

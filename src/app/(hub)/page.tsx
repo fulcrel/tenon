@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { projects, stageStore } from '@/lib/repo'
 import { MIN_VIABLE, STAGES, gateProgress } from '@/lib/stages'
-import { weightsOf } from '@/lib/route'
+import { weightsOf, venueOf } from '@/lib/route'
 import { autosOf } from '@/lib/gate-ctx'
 import { PipelineRibbon, ribbonCells } from '@/components/PipelineRibbon'
 import { Eyebrow } from '@/components/ui'
@@ -81,7 +81,7 @@ export default function Home() {
                       {b.title}
                     </Link>
                     <span className="text-[12px] text-[var(--text-faint)]">
-                      {b.platform} · {b.status}
+                      {venueOf(b).name} · {b.status}
                     </span>
                   </div>
                   {b.logline && (
@@ -102,16 +102,24 @@ export default function Home() {
 
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     <Link
-                      href={canWrite ? `/p/${b.id}/write` : `/p/${b.id}/guide`}
+                      href={`/p/${b.id}/write`}
                       className="rounded-[2px] border border-[var(--accent)] bg-[var(--accent)] px-4 py-2 text-[14px] font-medium text-[var(--on-accent)]"
                     >
-                      {canWrite ? '去写' : '继续准备'} →
+                      去写作台 →
                     </Link>
+                    {!canWrite && (
+                      <Link
+                        href={`/p/${b.id}/guide`}
+                        className="rounded-[2px] border border-[var(--line)] px-3.5 py-2 text-[14px] text-[var(--text-dim)] hover:text-[var(--text)]"
+                      >
+                        补全设定（{MIN_VIABLE.length - mvLeft.length}/{MIN_VIABLE.length}）
+                      </Link>
+                    )}
                     <Link
                       href={`/p/${b.id}`}
                       className="text-[14px] text-[var(--text-faint)] hover:text-[var(--text-dim)]"
                     >
-                      看这本书的全部环节
+                      作品总览
                     </Link>
                   </div>
 
@@ -131,7 +139,7 @@ export default function Home() {
           </Link>
 
           <p className="mt-10 border-t border-[var(--line-soft)] pt-5 text-[12px] text-[var(--text-faint)]">
-            这套系统共 {STAGES.length} 个环节，按你这本书的阵地与类型裁剪。
+            底层内置 {STAGES.length} 个创作环节与自动判据，默认按需展开，不打扰日常写作。
             <Link href="/overview" className="ml-1.5 text-[var(--accent)] hover:underline">
               看全貌
             </Link>

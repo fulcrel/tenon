@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import type { Project } from '@/lib/types'
 import { deleteProject, updateProject } from '@/lib/actions'
-import { VENUES, VENUE_MAP } from '@/lib/platform'
+import { VENUES, resolveVenue } from '@/lib/platform'
 import { venueOf } from '@/lib/route'
 import { Button } from '@/components/ui'
 
@@ -32,16 +32,15 @@ export default function ProjectHeader({ project: p }: { project: Project }) {
           onBlur={(e) => updateProject(p.id, { title: e.target.value })}
           className="min-w-0 flex-1 bg-transparent text-[26px] font-light tracking-tight outline-none"
         />
-        {/* 阵地是真相源：字数区间、爽点红线、健康线、提示词分支全从它派生。
-            platform/channel 只是它的派生展示字段，必须一起写，不能单独改 */}
+        {/* 写作节奏预设：字数区间、推进红线、参考健康线与提示词约束均由此派生 */}
         <select
           value={venueOf(p).id}
           onChange={(e) => {
-            const v = VENUE_MAP[e.target.value]
-            if (v) updateProject(p.id, { venue: v.id, platform: v.operator, channel: v.channel })
+            const v = resolveVenue(e.target.value)
+            updateProject(p.id, { venue: v.id, platform: v.name, channel: v.channel })
           }}
           className="h-8 flex-none cursor-pointer rounded-[2px] border border-[var(--line)] bg-transparent px-2 text-[12px]"
-          title="发布阵地 —— 换阵地会同时换掉字数区间、爽点红线与健康线"
+          title="写作节奏预设 —— 切换会同步调整单章目标字数与推进红线"
         >
           {VENUES.map((v) => (
             <option key={v.id} value={v.id}>

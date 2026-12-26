@@ -5,8 +5,7 @@
 // 本系统不读取任何外部目录——资产层是系统自己的库存，不是别处内容的镜像。
 // 幂等：重复运行覆盖资产层，全部项目数据不受影响。
 //
-// 注：规则库 / 概念图谱 / 组合实验室已随规则引擎一并退役，
-// 退役前的快照留在 archive/rule-engine-snapshot.json，seed 不读取它。
+// 注：规则库 / 概念图谱 / 组合实验室已随规则引擎一并退役，seed 只维护资产层。
 
 import Database from 'better-sqlite3'
 import fs from 'node:fs'

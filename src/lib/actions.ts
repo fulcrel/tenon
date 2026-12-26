@@ -14,7 +14,7 @@ import {
   volumes,
 } from './repo'
 import { setSetting } from './db'
-import { VENUE_MAP } from './platform'
+import { resolveVenue } from './platform'
 import { persistAiSettings } from './ai/model-settings'
 import type { AiSettings } from './ai/model-types'
 
@@ -27,15 +27,14 @@ const touch = (id?: string) => {
 export async function createProject(fd: FormData) {
   const title = String(fd.get('title') ?? '').trim()
   if (!title) return
-  const venueId = String(fd.get('venue') ?? 'fanqie-m')
-  const v = VENUE_MAP[venueId] ?? VENUE_MAP['fanqie-m']
-  // platform/channel 都由 venue 派生，存的是运营商 id（'番茄'）而不是全称（'番茄小说'）——
-  // schema 的默认值与展示处都按 id 来
-  const p = projects.create(title, v.id, v.operator, v.channel, String(fd.get('genre') ?? '') || null)
+  const v = resolveVenue(String(fd.get('venue') ?? 'fast-serial'))
+  const genre = String(fd.get('genre') ?? '').trim() || null
+  const logline = String(fd.get('logline') ?? '').trim()
+  const startMode = String(fd.get('startMode') ?? 'interview')
+  const p = projects.create(title, v.id, v.name, v.channel, genre)
+  if (logline) projects.update(p.id, { logline })
   touch()
-  // 落在引导页：那里并排摆着两种开书方式（访谈 / 逐环节），由人选。
-  // 不要直接跳进访谈——那会把一种可选模式变成唯一路径。
-  redirect(`/p/${p.id}/guide`)
+  redirect(startMode === 'write' ? `/p/${p.id}/write` : startMode === 'overview' ? `/p/${p.id}` : `/p/${p.id}/interview`)
 }
 
 export async function updateProject(id: string, patch: Record<string, unknown>) {

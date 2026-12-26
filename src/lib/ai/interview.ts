@@ -11,7 +11,7 @@
 
 import type { Project } from '../types'
 import { STAGE_MAP } from '../stages'
-import { VENUE_MAP } from '../platform'
+import { resolveVenue } from '../platform'
 import { CHANNELS, GENRE_MAP } from '../genre'
 
 /* ── 只有作者知道的那几件事 ── */
@@ -83,7 +83,7 @@ export interface Draft {
 /* ── 提示词 ── */
 
 export function buildInterviewPrompt(p: Project, a: Answers): { system: string; prompt: string } {
-  const v = VENUE_MAP[p.venue ?? ''] ?? VENUE_MAP['fanqie-m']
+  const v = resolveVenue(p.venue)
   const ch = CHANNELS[v.channel]
   const g = p.genre ? GENRE_MAP[p.genre] : null
 
@@ -111,7 +111,7 @@ export function buildInterviewPrompt(p: Project, a: Answers): { system: string; 
 
   const prompt = `【这本书】
 书名：${p.title}
-阵地：${v.name}（${v.channel}）｜单章 ${v.words[0]}-${v.words[1]} 字
+写作节奏：${v.name}（${v.channel}）｜单章 ${v.words[0]}-${v.words[1]} 字
 ${g ? `类型：${g.name}——${g.contract}\n必备元素：${g.musts.join('、')}\n类型雷区：${g.mines.join('、')}` : '类型：未定'}
 频道契约：${ch.contract}
 频道雷区：${ch.mines.join('；')}

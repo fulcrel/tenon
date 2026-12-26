@@ -1,5 +1,3 @@
-import type { OperatorId } from './platform'
-
 // ── 资产层 ──────────────────────────────────────────────
 
 export interface Resource {
@@ -24,11 +22,10 @@ export interface CraftCard {
 // ── 项目层 ──────────────────────────────────────────────
 
 /**
- * 运营商 id。这是**展示字段**，由 venue 派生。
- * 别拿它做逻辑判断——阵地参数（字数区间、爽点红线、健康线）一律从 VENUE_MAP[venue] 取，
- * 否则同一运营商下的男频女频、或第三家平台，会被硬编码的二值判断算错。
+ * 展示字段，由写作节奏预设 venue 派生（同时兼容旧数据库历史值）。
+ * 逻辑判断一律通过 resolveVenue(venue) / venueOf(project) 获取。
  */
-export type Platform = OperatorId
+export type Platform = string
 
 export interface Project {
   id: string

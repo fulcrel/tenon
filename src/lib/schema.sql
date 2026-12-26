@@ -1,6 +1,6 @@
 -- 榫 Tenon · 数据库结构
 -- 分两层：资产层（跨书共享，只读为主）与项目层（每本书自包含）
--- 对应两个来源框架：小说创作引擎（资产/构建层）+ AI 创作委员会（生产/状态层）
+-- 对应两层能力：创作资产与结构引擎 + 多角色审校与状态记忆层
 
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS resources (
 -- 知识库卡片：技法 / 平台约束 / 检查清单 / 毒点红线（来自两个框架的方法论层）
 CREATE TABLE IF NOT EXISTS craft_cards (
   id       TEXT PRIMARY KEY,
-  kind     TEXT NOT NULL,   -- craft(技法) | platform(平台约束) | checklist(门禁清单) | role(委员会角色) | principle(原则)
+  kind     TEXT NOT NULL,   -- craft(技法) | platform(节奏约束) | checklist(门禁清单) | role(角色分工) | principle(原则)
   category TEXT NOT NULL,
   title    TEXT NOT NULL,
   summary  TEXT,
@@ -38,8 +38,8 @@ CREATE INDEX IF NOT EXISTS idx_craft_kind ON craft_cards(kind);
 CREATE TABLE IF NOT EXISTS projects (
   id         TEXT PRIMARY KEY,
   title      TEXT NOT NULL,
-  venue      TEXT NOT NULL DEFAULT 'fanqie-m', -- 发布阵地 id（= 运营商 × 频道）。真相源
-  platform   TEXT NOT NULL DEFAULT '番茄',   -- 运营商名，由 venue 派生，仅供展示
+  venue      TEXT NOT NULL DEFAULT 'fast-serial', -- 写作节奏预设 id（向后兼容旧 ID）
+  platform   TEXT NOT NULL DEFAULT '快节奏连载',   -- 展示名，由 venue 派生
   channel    TEXT NOT NULL DEFAULT '男频',   -- 频道，由 venue 派生，仅供展示
   genre      TEXT,                            -- 类型 id：决定走哪条路线
   logline    TEXT,                            -- 一句话卖点 High Concept
@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS metrics (
   drop_off   REAL,   -- 章末流失
   stay       REAL,   -- 停留时长（分钟）
   shelf      REAL,   -- 加书架率 / 收藏转化
-  sub_first  REAL,   -- 起点首订率
+  sub_first  REAL,   -- 首订率
   sub_ratio  REAL,   -- 追订/均订比
   note       TEXT
 );

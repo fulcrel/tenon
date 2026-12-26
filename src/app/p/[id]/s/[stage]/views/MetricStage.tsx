@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import type { Chapter, Metric } from '@/lib/types'
-import { OPERATORS, type Venue } from '@/lib/platform'
+import type { Venue } from '@/lib/platform'
 import type { StageViewProps } from './GenericStage'
 import StageFrame, { useAutoSave } from '@/components/stage/StageFrame'
 import { FieldView } from '@/components/stage/Fields'
@@ -37,8 +37,8 @@ export default function MetricStage({
 }: StageViewProps & { venue: Venue; chapters: Chapter[]; rows: Metric[] }) {
   const form = useAutoSave(projectId, stage.id, state.data)
   const [entry, setEntry] = useState<number | null>(null)
-  // 看哪套健康线取决于商业模型（免费看留存 / 付费看转化），不是平台名
-  const specs = OPERATORS[venue.operator].biz === '付费订阅' ? PAID : FREE
+  // 看哪套参考健康线取决于写作节奏档位（快节奏看留存 / 长线看转化）
+  const specs = venue.pacing === 'long' ? PAID : FREE
   const byNo = useMemo(() => new Map(rows.map((r) => [r.chapter_no, r])), [rows])
 
   // 流失尖峰：明显高于相邻章的流失

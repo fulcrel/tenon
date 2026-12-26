@@ -12,10 +12,10 @@ import Autopilot from './Autopilot'
 const HOOKS: HookType[] = ['危机钩', '悬念钩', '期待钩', '反转钩']
 const BEATS = ['蓄能', '过渡', '微爽', '中爽', '大爽'] as const
 const TABS = [
-  { id: 'brief', label: '15 规划', desc: '章 brief 五行，人写不外包' },
-  { id: 'draft', label: '16 正文', desc: '写手产出初稿' },
-  { id: 'review', label: '17 门禁', desc: '三道闸：结构 / 一致性 / 风味' },
-  { id: 'back', label: '18 回写', desc: '不回写＝这一章没完成' },
+  { id: 'brief', label: '规划', desc: '章 brief 五行，明确本章冲突与钩子' },
+  { id: 'draft', label: '正文', desc: '执笔或由 AI 生成初稿' },
+  { id: 'review', label: '审校', desc: '结构、设定一致性与节奏体检' },
+  { id: 'back', label: '回写', desc: '更新摘要、人物状态与伏笔账本' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
@@ -35,6 +35,7 @@ export default function WriteDesk({
   people,
   items,
   gates,
+  allowAutopilot = false,
 }: {
   project: Project
   chapters: Chapter[]
@@ -42,6 +43,7 @@ export default function WriteDesk({
   people: Character[]
   items: Thread[]
   gates: Record<string, GateItem[]>
+  allowAutopilot?: boolean
 }) {
   const [curId, setCurId] = useState<string | null>(chs.at(-1)?.id ?? null)
   const [tab, setTab] = useState<Tab>('brief')
@@ -84,19 +86,21 @@ export default function WriteDesk({
       {/* 章列表 */}
       <div className="w-[190px] flex-none overflow-y-auto border-r border-[var(--line-soft)]">
         <div className="px-4 pb-2 pt-5">
-          <h1 className="text-[14px] font-semibold">日更台</h1>
+          <h1 className="text-[14px] font-semibold">写作台</h1>
           <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-faint)]">
-            规划 → 生成 → 门禁 → 回写
+            规划 → 正文 → 审校 → 回写
           </p>
-          <Segmented
-            className="mt-3 w-full"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'manual', label: '逐章' },
-              { value: 'auto', label: '自主' },
-            ]}
-          />
+          {allowAutopilot && (
+            <Segmented
+              className="mt-3 w-full"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'manual', label: '逐章' },
+                { value: 'auto', label: '自主' },
+              ]}
+            />
+          )}
         </div>
         <div className="px-2 pb-6">
           {chs.map((c) => (
@@ -129,12 +133,12 @@ export default function WriteDesk({
 
       {/* 主区 */}
       <div className="min-w-0 flex-1 overflow-y-auto">
-        {mode === 'auto' ? (
+        {allowAutopilot && mode === 'auto' ? (
           <div className="max-w-[820px] px-8 py-7">
             <Autopilot projectId={project.id} />
           </div>
         ) : !cur ? (
-          <Empty>还没有章节。先去 14 事件线排出本卷 40 章，或在左栏直接新建。</Empty>
+          <Empty>还没有章节。点击左侧「＋ 第 1 章」即可直接开写，也可以先去大纲排出章节列表。</Empty>
         ) : (
           <div>
             <header className="border-b border-[var(--line-soft)] px-8 pb-0 pt-6">
@@ -143,7 +147,7 @@ export default function WriteDesk({
                 <input
                   value={cur.title ?? ''}
                   onChange={(e) => save({ title: e.target.value })}
-                  placeholder="章节标题（番茄：标题即钩子）"
+                  placeholder="章节标题"
                   className="min-w-0 flex-1 bg-transparent text-[18px] font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-[var(--text-faint)]"
                 />
                 <select

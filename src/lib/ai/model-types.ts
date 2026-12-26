@@ -1,6 +1,22 @@
 /** 客户端与服务端共用的模型配置，不引入数据库或 Node 模块。 */
-export const PROVIDER_IDS = ['ollama', 'claude-cli', 'codex-cli', 'anthropic-api'] as const
+export const PROVIDER_IDS = [
+  'ollama',
+  'local-openai',
+  'claude-cli',
+  'codex-cli',
+  'gemini-cli',
+  'openai-api',
+  'anthropic-api',
+] as const
 export type ProviderId = (typeof PROVIDER_IDS)[number]
+
+export const LOCAL_PROVIDER_IDS = ['ollama', 'local-openai'] as const
+export type LocalProviderId = (typeof LOCAL_PROVIDER_IDS)[number]
+
+export const API_KEY_PROVIDERS = ['local-openai', 'openai-api', 'anthropic-api'] as const
+export type ApiKeyProviderId = (typeof API_KEY_PROVIDERS)[number]
+
+export type ProviderGroup = 'local' | 'subscription' | 'api'
 
 export const AI_ROLES = [
   '总导演', '总策划', '人物导演', '主笔作者', '架构师', '审稿人',
@@ -27,18 +43,43 @@ export interface ModelContext {
   role?: string
 }
 
+export interface ApiKeyStatus {
+  configured: boolean
+  source: 'settings' | 'env' | 'none'
+  /** 脱敏尾号提示，绝不含完整密钥 */
+  hint: string
+}
+
 export interface AiSettings {
   provider: ProviderId
-  models: Record<ProviderId, string>
+  models: Partial<Record<ProviderId, string>>
   localOnly: boolean
   ollamaUrl: string
+  /** 本地 OpenAI 兼容服务地址（LM Studio / llama.cpp / vLLM / MLX 等） */
+  localOpenaiUrl?: string
+  /** 自定义 OpenAI 兼容 API 的 Base URL */
+  openaiBaseUrl?: string
+  /** 自定义 Anthropic / 兼容 API 的 Base URL（留空使用官方默认端点） */
+  anthropicBaseUrl?: string
+  /** 仅服务端下发给 UI 的脱敏状态，不传明文密钥 */
+  apiKeys?: Record<ApiKeyProviderId, ApiKeyStatus>
+  /** 仅保存时提交的新密钥；留空表示保持既有密钥不变 */
+  apiKeyInputs?: Partial<Record<ApiKeyProviderId, string>>
+  /** 显式清除已保存在设置中的密钥 */
+  clearApiKeys?: Partial<Record<ApiKeyProviderId, boolean>>
   routing: ModelRouting
+  /** 实验性功能：在写作台显示“自主续写”切换，默认关闭 */
+  experimentalAutopilot?: boolean
 }
 
 export const EMPTY_ROUTING: ModelRouting = { version: 1, rules: [] }
 
 export function isProviderId(value: unknown): value is ProviderId {
   return typeof value === 'string' && (PROVIDER_IDS as readonly string[]).includes(value)
+}
+
+export function isLocalProvider(provider: ProviderId): boolean {
+  return (LOCAL_PROVIDER_IDS as readonly string[]).includes(provider)
 }
 
 export function canonicalRole(role?: string): string | undefined {
@@ -112,16 +153,42 @@ export function resolveTarget(
   return { provider: selected.provider, model: model.trim() }
 }
 
-export function validateOllamaUrl(value: string, localOnly: boolean): string {
-  const url = new URL(value)
+export function isLoopbackHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(hostname)
+}
+
+export function validateEndpointUrl(value: string, label: string, requireLoopback: boolean): string {
+  let url: URL
+  try {
+    url = new URL(value.trim())
+  } catch {
+    throw new Error(`${label}必须是有效的 HTTP/HTTPS 地址`)
+  }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
-    throw new Error('Ollama 地址必须是不含凭据、查询参数和片段的 HTTP/HTTPS 地址')
-  const local = url.hostname === 'localhost' || url.hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(url.hostname)
-  if (localOnly && !local) throw new Error('仅本机模式要求 Ollama 地址为 localhost、127.0.0.1 或 ::1')
+    throw new Error(`${label}必须是不含凭据、查询参数和片段的 HTTP/HTTPS 地址`)
+  if (requireLoopback && !isLoopbackHost(url.hostname))
+    throw new Error(`仅本机模式要求${label}为 localhost、127.0.0.1 或 ::1`)
   return url.href.replace(/\/+$/, '')
 }
 
+export function validateOllamaUrl(value: string, localOnly: boolean): string {
+  return validateEndpointUrl(value, 'Ollama 地址', localOnly)
+}
+
+export function validateLocalOpenaiUrl(value: string, localOnly: boolean): string {
+  return validateEndpointUrl(value, '本地 OpenAI 兼容服务地址', localOnly)
+}
+
+export function validateCustomApiUrl(value: string, label: string, allowEmpty = false): string {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    if (allowEmpty) return ''
+    throw new Error(`${label}不能为空`)
+  }
+  return validateEndpointUrl(trimmed, label, false)
+}
+
 export function enforceLocalOnly(target: ModelTarget, localOnly: boolean): void {
-  if (localOnly && target.provider !== 'ollama')
+  if (localOnly && !isLocalProvider(target.provider))
     throw new Error('仅本机模式已开启；该模型规则指向外部后端，请修改规则或明确允许外部 AI 服务')
 }

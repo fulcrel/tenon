@@ -25,11 +25,16 @@ Tenon grew out of the author's real **AI长篇网络小说创作委员会** writ
 
 The current interface and built-in writing prompts are in Chinese. Project documentation defaults to English, with Chinese versions alongside it.
 
-## Local by default
+## Local by default & flexible AI backends
 
-Books, outlines, settings, and AI call records live in a local SQLite database. New installations use **Ollama** and enable **local-only mode**. This mode rejects cloud backends, non-loopback Ollama addresses, and Ollama cloud models, including aliases, by checking their remote properties before sending a prompt. An unavailable model produces an error rather than a cloud fallback.
+Books, outlines, settings, and AI call records live in a local SQLite database. New installations use **Ollama** and enable **local-only mode**. In local-only mode, Tenon allows only loopback local model services (**Ollama** and **Local OpenAI-compatible** servers such as LM Studio, llama.cpp, vLLM, or MLX-LM), blocks external backends and non-loopback addresses, refuses HTTP redirects, and checks Ollama model metadata to reject Ollama cloud models and aliases before sending any prompt. An unavailable model produces an error rather than a cloud fallback.
 
-Cloud backends remain optional: Claude CLI, Codex CLI, and Anthropic API. Enabling them requires explicitly turning off local-only mode. Calls may include settings, outlines, summaries, and the current chapter for review or revision. Choose them only when sending that material to the provider is intended.
+When you explicitly turn off local-only mode in Settings, Tenon also supports:
+
+- **Local AI subscriptions (CLI login sessions)**: **Claude CLI**, **Codex CLI**, and **Gemini CLI** — reusing the subscriptions already signed in on your machine without extra API keys.
+- **Custom APIs**: **Custom OpenAI-compatible API** (OpenAI, DeepSeek, Qwen/DashScope, OpenRouter, or self-hosted gateways) and **Anthropic / compatible API**, with configurable Base URL and API Key saved in local SQLite (never echoed back in plaintext to the browser) or loaded from environment variables.
+
+External calls may include settings, outlines, summaries, and the current chapter for review or revision. Choose them only when sending that material to the provider is intended.
 
 <p align="center">
   <img src="docs/assets/settings-local-models.png" alt="Tenon Settings — Local-Only Privacy Guard and Ollama Backend Configuration" width="100%" />
@@ -67,7 +72,7 @@ The same rules apply to stage actions, the opening interview, chapter actions, a
 
 ## Writing workflow
 
-Tenon contains 46 stages across author preparation, project planning, worldbuilding, characters, narration, structure, production, operation, completion, and recovery protocols. Platform, channel, and genre select the route; seven minimum requirements define when a book is ready for its first chapter.
+Tenon keeps day-to-day writing simple: create a book in one screen, start with a four-question opening interview or jump directly into the writing desk, and keep characters, outlines, and foreshadowing synced in one place. Beneath the surface, 46 structured workflow stages, 37 automatic checks, 55 craft cards, and 14 core resource references stay available on demand (collapsed into Expert Mode so they assist without getting in the way). Four neutral writing-pacing profiles (`fast-serial`, `long-arc`, `relationship-arc`, `freeform`) set chapter length and pacing hints without tying the workspace to any commercial platform.
 
 - Build outlines, volumes, event lines, characters, resource systems, and a foreshadowing ledger.
 - Apply 37 automatic checks alongside author-reviewed subjective gates.
@@ -75,7 +80,7 @@ Tenon contains 46 stages across author preparation, project planning, worldbuild
 - Generate, review, revise, and record chapter state with separate roles.
 - Assemble layered memory from persistent state and recent chapter summaries.
 
-**Manual AI output requires an author acceptance action.** Explicitly enabled autonomous writing is the exception: it writes generated chapters, checks its preflight requirements and chapter gates, and records calls with an `auto/` role prefix. It does not bypass the hard gates.
+**Manual AI output requires an author acceptance action.** Autonomous writing is hidden behind an experimental toggle in Advanced Settings by default: when explicitly enabled, it writes generated chapters, checks its preflight requirements and chapter gates, and records calls with an `auto/` role prefix without bypassing hard gates.
 
 The memory layer uses the previous three chapter summaries instead of rereading earlier prose. Review, revision, and reader roles can still receive the current chapter.
 
@@ -121,10 +126,12 @@ See [`.env.example`](.env.example). Model choices, routing rules, local-only mod
 
 | Variable | Purpose |
 |---|---|
-| `TENON_AI_PROVIDER` | Initial backend; defaults to `ollama` |
-| `ANTHROPIC_API_KEY` | Required only for Anthropic API |
+| `TENON_AI_PROVIDER` | Initial backend (`ollama` / `local-openai` / `claude-cli` / `codex-cli` / `gemini-cli` / `openai-api` / `anthropic-api`); defaults to `ollama` |
 | `TENON_OLLAMA_URL` | Initial Ollama address; defaults to `http://localhost:11434` |
-| `TENON_OLLAMA_KEEPALIVE` | Model residency; defaults to `-1` |
+| `TENON_OLLAMA_KEEPALIVE` | Ollama model residency; defaults to `-1` |
+| `TENON_LOCAL_OPENAI_URL` | Initial local OpenAI-compatible server URL; defaults to `http://127.0.0.1:1234/v1` |
+| `TENON_OPENAI_BASE_URL` / `OPENAI_API_KEY` | Fallback endpoint and key for custom OpenAI-compatible API |
+| `ANTHROPIC_BASE_URL` / `ANTHROPIC_API_KEY` | Fallback endpoint and key for Anthropic / compatible API |
 | `TENON_AI_TIMEOUT_MS` | Per-call deadline; defaults to 900000 ms |
 | `TENON_DB` | Database path for source-based execution |
 | `TENON_EXPORT_DIR` | Export directory for source-based execution |
@@ -132,8 +139,8 @@ See [`.env.example`](.env.example). Model choices, routing rules, local-only mod
 Next.js reads `.env.local`; the seed and import scripts read process environment variables. Pass the same `TENON_DB` when initializing, importing, and starting a source-based installation. Desktop database/export paths are managed by the application.
 
 ```bash
-npm run import -- "<project directory>" --venue qidian --dry
-npm run import -- "<project directory>" --venue qidian
+npm run import -- "<project directory>" --venue long-arc --dry
+npm run import -- "<project directory>" --venue long-arc
 ```
 
 The importer recognizes the Markdown conventions documented in [`scripts/import.mjs`](scripts/import.mjs). It defaults to outlines, chapter titles, summaries, character files, and foreshadowing; prose is imported only with an explicit `--with-body`. Unrecognized fields remain empty and are reported.

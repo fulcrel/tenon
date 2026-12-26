@@ -7,7 +7,7 @@
 // 判定结果三态：通过 / 不通过 / 数据不足（还没填到能判的程度，不算不通过）。
 
 import type { Chapter, Character, Metric, Project, Thread, Volume } from './types'
-import { VENUE_MAP, type Venue } from './platform'
+import { resolveVenue, type Venue } from './platform'
 
 export interface CheckCtx {
   project: Project
@@ -38,14 +38,14 @@ const nums = (v: unknown): Record<string, number> => (v && typeof v === 'object'
 const ok = (detail: string): CheckResult => ({ pass: true, detail })
 const no = (detail: string): CheckResult => ({ pass: false, detail })
 
-const venue = (c: CheckCtx): Venue => VENUE_MAP[c.project.venue ?? ''] ?? VENUE_MAP['fanqie-m']
+const venue = (c: CheckCtx): Venue => resolveVenue(c.project.venue)
 
 export const CHECKS: Record<string, Check> = {
   /* ── 立项 ── */
   'genre-set': (c) =>
     c.project.genre
-      ? ok(`已定：${c.project.platform} · ${c.project.channel} · 类型已选`)
-      : no('类型还没选。类型决定这本书走哪条路线，不定就没法裁剪必经环节'),
+      ? ok(`已定：${venue(c).name} · 类型已选`)
+      : no('类型还没选。类型决定这本书的侧重点，也可以先开写再随时补定'),
 
   'score-14': (c) => {
     const m = nums(c.data['b7-concept']?.score)
@@ -61,7 +61,7 @@ export const CHECKS: Record<string, Check> = {
     const f = flags(c.data['b7-concept']?.mines)
     const hit = Object.entries(f).filter(([, v]) => v).map(([k]) => k)
     const NAMES: Record<string, string> = {
-      clash: '撞车雷', reg: '监管雷', cash: '兑现雷', ladder: '递进雷', moral: '道德雷', adapt: '改编雷',
+      clash: '同质撞车', reg: '合规风险', cash: '兑现门槛过高', ladder: '缺乏递进空间', moral: '观感硬伤', adapt: '难以视觉化',
     }
     return hit.length
       ? no(`命中 ${hit.map((h) => NAMES[h] ?? h).join('、')}——命中任一即回炉`)

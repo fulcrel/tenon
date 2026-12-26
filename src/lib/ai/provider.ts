@@ -3,9 +3,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { localOnly, ollamaBase, targetFor } from './model-settings'
+import {
+  anthropicBase, localOnly, localOpenaiBase, ollamaBase, openaiBase, resolveApiKey, targetFor,
+} from './model-settings'
 import { readOllamaChat } from './ollama-stream'
 import { remoteOllamaModel, requireLocalOllamaModel } from './ollama-models'
+import { extractOpenAiJson, readOpenAiChat } from './openai-stream'
 import type { ModelContext, ProviderId } from './model-types'
 import { PROVIDERS } from './provider-info'
 
@@ -51,11 +54,17 @@ export async function runAI(prompt: string, opts: RunOpts = {}): Promise<RunResu
   let operation: Promise<string>
 
   if (provider === 'anthropic-api') {
-    operation = viaApi(prompt, model, runOpts)
+    operation = viaAnthropicApi(prompt, model, runOpts)
+  } else if (provider === 'openai-api') {
+    operation = viaOpenAiCompatible(openaiBase(), resolveApiKey('openai-api').key, '自定义 OpenAI 兼容 API', prompt, model, runOpts)
+  } else if (provider === 'local-openai') {
+    operation = viaOpenAiCompatible(localOpenaiBase(), resolveApiKey('local-openai').key, '本地 OpenAI 兼容服务', prompt, model, runOpts)
   } else if (provider === 'ollama') {
     operation = viaOllama(prompt, model, runOpts)
   } else if (provider === 'codex-cli') {
     operation = viaCodex(prompt, model, runOpts)
+  } else if (provider === 'gemini-cli') {
+    operation = viaGemini(prompt, model, runOpts)
   } else {
     operation = viaClaude(prompt, model, runOpts)
   }
@@ -74,13 +83,14 @@ export async function runAI(prompt: string, opts: RunOpts = {}): Promise<RunResu
   return { text: text.trim(), provider, model, ms: Date.now() - t0 }
 }
 
-/* ── Anthropic API ────────────────────────────── */
+/* ── Anthropic / 兼容 API ─────────────────────── */
 
-async function viaApi(prompt: string, model: string, opts: RunOpts): Promise<string> {
-  const key = process.env.ANTHROPIC_API_KEY
-  if (!key) throw new Error('未设置 ANTHROPIC_API_KEY。在项目根目录的 .env.local 里加上，或在设置里改用 Claude CLI 后端。')
+async function viaAnthropicApi(prompt: string, model: string, opts: RunOpts): Promise<string> {
+  const { key } = resolveApiKey('anthropic-api')
+  if (!key) throw new Error('未配置 Anthropic API Key。请在「设置 → 自定义 API」中填写，或设置环境变量 ANTHROPIC_API_KEY。')
+  const baseURL = anthropicBase()
   const { default: Anthropic } = await import('@anthropic-ai/sdk')
-  const client = new Anthropic({ apiKey: key })
+  const client = new Anthropic({ apiKey: key, ...(baseURL ? { baseURL } : {}) })
   let out = ''
   const stream = client.messages.stream(
     {
@@ -99,17 +109,96 @@ async function viaApi(prompt: string, model: string, opts: RunOpts): Promise<str
   return out
 }
 
+/* ── OpenAI 兼容（本地推理服务 & 自定义 API）────── */
+
+function openAiHeaders(apiKey: string): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`
+  return headers
+}
+
+async function viaOpenAiCompatible(
+  base: string,
+  apiKey: string,
+  label: string,
+  prompt: string,
+  model: string,
+  opts: RunOpts,
+): Promise<string> {
+  const endpoint = `${base}/chat/completions`
+  let res: Response
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      redirect: 'error',
+      headers: openAiHeaders(apiKey),
+      signal: opts.signal,
+      body: JSON.stringify({
+        model,
+        stream: true,
+        messages: [
+          ...(opts.system ? [{ role: 'system', content: opts.system }] : []),
+          { role: 'user', content: prompt },
+        ],
+      }),
+    })
+  } catch (e) {
+    throw new Error(`连不上${label}（${base}）：${(e as Error).message}`)
+  }
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    if (res.status === 401 || res.status === 403)
+      throw new Error(`${label}鉴权失败（${res.status}），请在「设置」中检查 API Key${body ? `：${body.slice(0, 200)}` : ''}`)
+    if (res.status === 404)
+      throw new Error(`${label}未找到端点或模型「${model}」（${endpoint}）${body ? `：${body.slice(0, 200)}` : ''}`)
+    throw new Error(`${label}返回 ${res.status}${body ? `：${body.slice(0, 300)}` : ''}`)
+  }
+
+  const contentType = res.headers.get('content-type') ?? ''
+  if (contentType.includes('application/json')) {
+    const text = extractOpenAiJson(await res.json())
+    if (text) opts.onChunk?.(text)
+    return text
+  }
+  if (!res.body) throw new Error(`${label}没有返回响应流`)
+  return readOpenAiChat(res.body, opts.onChunk)
+}
+
+async function fetchOpenAiModelIds(base: string, apiKey: string): Promise<{ ok: boolean; ids: string[]; status?: number }> {
+  try {
+    const headers: Record<string, string> = {}
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`
+    const r = await fetch(`${base}/models`, {
+      headers,
+      signal: AbortSignal.timeout(3000),
+      redirect: 'error',
+    })
+    if (!r.ok) return { ok: false, ids: [], status: r.status }
+    const j = (await r.json()) as { data?: { id?: string }[]; models?: { id?: string; name?: string }[] }
+    const raw = Array.isArray(j.data)
+      ? j.data.map((m) => m.id)
+      : Array.isArray(j.models)
+        ? j.models.map((m) => m.id ?? m.name)
+        : []
+    const ids = [...new Set(raw.filter((x): x is string => typeof x === 'string' && x.trim().length > 0))].sort()
+    return { ok: true, ids }
+  } catch {
+    return { ok: false, ids: [] }
+  }
+}
+
 /* ── CLI 通用执行 ─────────────────────────────── */
 
 /**
  * CLI 子进程的环境。
  * 若本应用是从另一个 agent 会话里启动的，父进程环境里可能带着**那个会话专用**的鉴权变量，
- * 传给子 CLI 会直接 401。这里把它们摘掉，让 CLI 走用户自己的登录态。
+ * 传给子 CLI 会直接 401 或覆盖用户本机订阅登录态。这里把它们摘掉，让 CLI 走用户自己的登录态。
  */
 const STRIP =
-  /^(ANTHROPIC_(API_KEY|AUTH_TOKEN|BASE_URL|MODEL|SMALL_FAST_MODEL|CUSTOM_HEADERS)|CLAUDE_CODE_.*|CLAUDECODE|CLAUDE_CONFIG_DIR|AWS_BEARER_TOKEN_BEDROCK|OPENAI_API_KEY)$/
+  /^(ANTHROPIC_(API_KEY|AUTH_TOKEN|BASE_URL|MODEL|SMALL_FAST_MODEL|CUSTOM_HEADERS)|CLAUDE_CODE_.*|CLAUDECODE|CLAUDE_CONFIG_DIR|AWS_BEARER_TOKEN_BEDROCK|OPENAI_(API_KEY|BASE_URL)|GEMINI_API_KEY|GOOGLE_API_KEY|GOOGLE_GENAI_USE_VERTEXAI)$/
 
-function cliEnv(): Record<string, string> {
+export function cliEnv(): Record<string, string> {
   const env: Record<string, string> = { NO_COLOR: '1' }
   for (const [k, v] of Object.entries(process.env))
     if (!STRIP.test(k) && typeof v === 'string') env[k] = v
@@ -174,21 +263,54 @@ async function viaClaude(prompt: string, model: string, opts: RunOpts): Promise<
   return exec('claude', args, prompt, opts, '确认 claude CLI 已安装并已登录（终端里跑一次 `claude` 试试）。')
 }
 
+/* ── gemini CLI ───────────────────────────────── */
+
+async function viaGemini(prompt: string, model: string, opts: RunOpts): Promise<string> {
+  const args = ['--output-format', 'text']
+  if (model && model !== 'auto') args.push('-m', model)
+  const body = opts.system ? `${opts.system}\n\n---\n\n${prompt}` : prompt
+  return exec('gemini', args, body, opts, '确认 gemini CLI 已安装并已完成登录（终端里跑一次 `gemini` 登录）。')
+}
+
 /**
  * 某个后端的候选模型清单。
- * Ollama 现查本机实拉的（你随时会 pull 新模型，写死就会过时）；其余用静态清单。
- * 查不到就返回空数组——界面会退回自由输入，不挡路。
+ * 本地服务（Ollama / 本地 OpenAI 兼容）和已启用外部访问的自定义 OpenAI API 现查服务端；
+ * 仅本机模式下不对任何外部端点发网络请求。查不到就退回静态清单或空数组，界面始终允许自由输入。
  */
 export async function listModels(p: ProviderId): Promise<string[]> {
-  if (p !== 'ollama') return PROVIDERS.find((x) => x.id === p)?.models ?? []
-  try {
-    const r = await fetch(`${ollamaBase()}/api/tags`, { signal: AbortSignal.timeout(3000), redirect: 'error' })
-    if (!r.ok) return []
-    const j = (await r.json()) as { models?: { name: string; remote_host?: string; remote_model?: string }[] }
-    return (j.models ?? []).filter((m) => !localOnly() || !remoteOllamaModel(m)).map((m) => m.name).sort()
-  } catch {
-    return []
+  const fallback = PROVIDERS.find((x) => x.id === p)?.models ?? []
+  if (p === 'ollama') {
+    try {
+      const r = await fetch(`${ollamaBase()}/api/tags`, { signal: AbortSignal.timeout(3000), redirect: 'error' })
+      if (!r.ok) return []
+      const j = (await r.json()) as { models?: { name: string; remote_host?: string; remote_model?: string }[] }
+      return (j.models ?? []).filter((m) => !localOnly() || !remoteOllamaModel(m)).map((m) => m.name).sort()
+    } catch {
+      return []
+    }
   }
+  if (p === 'local-openai') {
+    try {
+      const { ids } = await fetchOpenAiModelIds(localOpenaiBase(), resolveApiKey('local-openai').key)
+      return ids
+    } catch {
+      return []
+    }
+  }
+  if (p === 'openai-api') {
+    if (localOnly()) return fallback
+    try {
+      const { key } = resolveApiKey('openai-api')
+      const base = openaiBase()
+      // 官方默认端点无密钥时跳过无意义的 401 探测
+      if (!key && base === 'https://api.openai.com/v1') return fallback
+      const { ok, ids } = await fetchOpenAiModelIds(base, key)
+      return ok && ids.length ? ids : fallback
+    } catch {
+      return fallback
+    }
+  }
+  return fallback
 }
 
 /* ── Ollama（本地） ────────────────────────────── */
@@ -275,14 +397,91 @@ async function viaCodex(prompt: string, model: string, opts: RunOpts): Promise<s
 
 /* ── 可用性自检 ───────────────────────────────── */
 
+function probeCli(cmd: string): Promise<{ ok: boolean; detail: string }> {
+  return new Promise((resolve) => {
+    const c = spawn(cmd, ['--version'], { cwd: workdir(), env: cliEnv() as NodeJS.ProcessEnv })
+    const timeout = setTimeout(() => { c.kill('SIGKILL'); resolve({ ok: false, detail: `${cmd} --version 超时` }) }, 3000)
+    let out = ''
+    let err = ''
+    c.stdout.on('data', (d) => (out += d))
+    c.stderr.on('data', (d) => (err += d))
+    c.on('error', () => { clearTimeout(timeout); resolve({ ok: false, detail: `未找到 ${cmd} 命令` }) })
+    c.on('close', (code) => {
+      clearTimeout(timeout)
+      const text = (out.trim() || err.trim()).split(/\r?\n/)[0]?.slice(0, 80) ?? ''
+      resolve(code === 0 ? { ok: true, detail: text || `${cmd} 已安装` } : { ok: false, detail: text || `${cmd} --version 失败` })
+    })
+  })
+}
+
 export async function probe(p: ProviderId): Promise<{ ok: boolean; detail: string }> {
-  if (p === 'anthropic-api')
-    return process.env.ANTHROPIC_API_KEY
-      ? { ok: true, detail: '已读到 ANTHROPIC_API_KEY' }
-      : { ok: false, detail: '未设置 ANTHROPIC_API_KEY' }
-  if (p === 'ollama') {
+  if (p === 'anthropic-api') {
+    const { key, source } = resolveApiKey('anthropic-api')
+    let baseNote = ''
     try {
-      const r = await fetch(`${ollamaBase()}/api/tags`, { signal: AbortSignal.timeout(3000), redirect: 'error' })
+      const base = anthropicBase()
+      if (base) baseNote = ` · ${base}`
+    } catch (e) {
+      return { ok: false, detail: (e as Error).message }
+    }
+    if (!key) return { ok: false, detail: `未配置 API Key（可在设置填写或设 ANTHROPIC_API_KEY）${baseNote}` }
+    return { ok: true, detail: `密钥来自${source === 'settings' ? '设置' : '环境变量'}${baseNote}` }
+  }
+
+  if (p === 'openai-api') {
+    let base: string
+    try {
+      base = openaiBase()
+    } catch (e) {
+      return { ok: false, detail: (e as Error).message }
+    }
+    const { key, source } = resolveApiKey('openai-api')
+    const keyNote = key ? `密钥来自${source === 'settings' ? '设置' : '环境变量'}` : '未填 API Key'
+    if (localOnly()) {
+      return { ok: Boolean(key), detail: `${base} · ${keyNote}（仅本机模式下不发外网探测）` }
+    }
+    if (!key && base === 'https://api.openai.com/v1') {
+      return { ok: false, detail: '未配置 API Key（可在设置填写或设 OPENAI_API_KEY）' }
+    }
+    const res = await fetchOpenAiModelIds(base, key)
+    if (res.ok) {
+      return {
+        ok: true,
+        detail: res.ids.length
+          ? `${base} · 已识别 ${res.ids.length} 个模型`
+          : `${base} · 连接正常（${keyNote}）`,
+      }
+    }
+    if (res.status === 401 || res.status === 403) return { ok: false, detail: `${base} 鉴权失败（${res.status}），请检查 API Key` }
+    // 部分兼容网关不实现 /models，但已配置 key 与地址，提示即可
+    return key
+      ? { ok: true, detail: `${base} · ${keyNote}（未返回 /models 列表，可直接填模型名）` }
+      : { ok: false, detail: `连不上 ${base} 或缺少 API Key` }
+  }
+
+  if (p === 'local-openai') {
+    let base: string
+    try {
+      base = localOpenaiBase()
+    } catch (e) {
+      return { ok: false, detail: (e as Error).message }
+    }
+    const res = await fetchOpenAiModelIds(base, resolveApiKey('local-openai').key)
+    if (!res.ok) return { ok: false, detail: `连不上 ${base}，确认本地推理服务（如 LM Studio / llama.cpp）已启动` }
+    return res.ids.length
+      ? { ok: true, detail: `已加载 ${res.ids.length} 个：${res.ids.slice(0, 3).join('、')}` }
+      : { ok: true, detail: `服务已启动（${base}），请加载模型或直接填写模型名` }
+  }
+
+  if (p === 'ollama') {
+    let base: string
+    try {
+      base = ollamaBase()
+    } catch (e) {
+      return { ok: false, detail: (e as Error).message }
+    }
+    try {
+      const r = await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(3000), redirect: 'error' })
       if (!r.ok) return { ok: false, detail: `Ollama 返回 ${r.status}` }
       const j = (await r.json()) as { models?: { name: string; remote_host?: string; remote_model?: string }[] }
       const names = (j.models ?? []).filter((m) => !localOnly() || !remoteOllamaModel(m)).map((m) => m.name)
@@ -290,18 +489,11 @@ export async function probe(p: ProviderId): Promise<{ ok: boolean; detail: strin
         ? { ok: true, detail: `已拉 ${names.length} 个：${names.slice(0, 4).join('、')}` }
         : { ok: false, detail: '服务已启动，当前模式没有可用模型。请先下载可在本机运行的模型' }
     } catch {
-      return { ok: false, detail: `连不上 ${ollamaBase()}，确认 Ollama 已启动` }
+      return { ok: false, detail: `连不上 ${base}，确认 Ollama 已启动` }
     }
   }
-  const cmd = p === 'claude-cli' ? 'claude' : 'codex'
-  return new Promise((resolve) => {
-    const c = spawn(cmd, ['--version'], { cwd: workdir(), env: cliEnv() as NodeJS.ProcessEnv })
-    const timeout = setTimeout(() => { c.kill('SIGKILL'); resolve({ ok: false, detail: `${cmd} --version 超时` }) }, 3000)
-    let out = ''
-    c.stdout.on('data', (d) => (out += d))
-    c.on('error', () => { clearTimeout(timeout); resolve({ ok: false, detail: `未找到 ${cmd} 命令` }) })
-    c.on('close', (code) =>
-      { clearTimeout(timeout); resolve(code === 0 ? { ok: true, detail: out.trim().slice(0, 80) } : { ok: false, detail: `${cmd} --version 失败` }) },
-    )
-  })
+
+  if (p === 'claude-cli') return probeCli('claude')
+  if (p === 'codex-cli') return probeCli('codex')
+  return probeCli('gemini')
 }

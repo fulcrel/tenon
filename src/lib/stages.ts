@@ -509,7 +509,7 @@ export const STAGES: Stage[] = [
         label: 'IP 排雷清单',
         items: [
           { id: 'clash', label: '撞车雷', hint: '同款正在榜单头部连载' },
-          { id: 'reg', label: '监管雷', hint: '核心展开必然触红线' },
+          { id: 'reg', label: '合规风险', hint: '核心设定与目标发布渠道规范明显冲突' },
           { id: 'cash', label: '兑现雷', hint: '爽点需要专业知识才能感知' },
           { id: 'ladder', label: '递进雷', hint: '没有升级空间，第一卷即巅峰' },
           { id: 'moral', label: '道德雷', hint: '主角的做法令多数读者生理不适' },
@@ -1229,7 +1229,7 @@ export const STAGES: Stage[] = [
       '切线过于频繁，每条线都断在半路',
     ],
     output: '线路表 + 交汇点排期 + 权重分配',
-    route: { archetypes: ['plot', 'people'], venues: ['qidian', 'qdmm', 'hongxiu', 'yunqi', 'jjwxc', 'zongheng'] },
+    route: { archetypes: ['plot', 'people'], venues: ['long-arc', 'relationship-arc', 'freeform'] },
     needs: ['e1-pov'],
     view: 'generic',
     craft: ['c-lines', 'c-reveal'],

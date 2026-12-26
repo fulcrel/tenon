@@ -7,9 +7,7 @@
 // 纯数据，客户端服务端共用。
 
 import type { ChannelId, VenueId } from './platform'
-import { VENUE_MAP, OPERATORS } from './platform'
-
-const OPERATORS_BIZ = Object.fromEntries(Object.values(OPERATORS).map((o) => [o.id, o.biz]))
+import { resolveVenue } from './platform'
 
 export type { ChannelId, VenueId }
 
@@ -24,10 +22,10 @@ export const ARCHETYPES: { id: Archetype; label: string; desc: string }[] = [
   { id: 'slice', label: '轻设定', desc: '贴着日常经验，靠具体质感和小满足留人' },
 ]
 
-/* ══════════════ 平台：见 lib/platform.ts（含运营全景与差异对照） ══════════════ */
+/* ══════════════ 节奏预设：见 lib/platform.ts ══════════════ */
 
-export { OPERATORS, VENUES, VENUE_MAP, DIMENSIONS, KEY_DIFFS, volatileItems, venuesOf } from './platform'
-export type { Operator, Venue, Fact, DimensionId, OperatorId } from './platform'
+export { VENUES, VENUE_MAP, resolveVenue, normalizeVenueId, venuesOf } from './platform'
+export type { Venue, PacingId } from './platform'
 
 /* ══════════════ 频道：读者契约 ══════════════ */
 
@@ -88,7 +86,7 @@ export const CHANNELS: Record<ChannelId, Channel> = {
       '女主恋爱脑、为男主放弃自我',
       '误会流拖过 3 章不解',
       '男主行为越界却被美化（强制、羞辱、控制）',
-      '雌竞过度、女性角色全员降智',
+      '女性角色之间无动机恶斗、配角全员降智',
       '女主被动等待被拯救',
     ],
     protagonist: [
@@ -125,7 +123,7 @@ export const GENRES: Genre[] = [
     name: '都市异能',
     channel: '男频',
     archetypes: ['world', 'power'],
-    venueFit: ['fanqie-m', 'qimao-m', 'qidian', 'zongheng'],
+    venueFit: ['fast-serial', 'long-arc', 'freeform'],
     contract: '现实世界的皮，超常规则的骨。读者要"如果我在这条街上有这个能力"。',
     musts: ['能力与现代生活的具体接口', '隐藏身份的张力', '同类者的圈子与秩序', '可见的实力分级'],
     mines: ['能力设定复杂到要讲三章', '现代社会对超常事件毫无反应', '能力无代价无限制'],
@@ -136,7 +134,7 @@ export const GENRES: Genre[] = [
     name: '系统流',
     channel: '男频',
     archetypes: ['power', 'world'],
-    venueFit: ['fanqie-m', 'qimao-m'],
+    venueFit: ['fast-serial'],
     contract: '一切可量化、可进度条。读者要的是数值增长的确定性快感。',
     musts: ['面板/任务/奖励的稳定规则', '数值可见且可预期', '任务驱动的短周期兑现', '系统的来源之谜'],
     mines: ['系统万能到没有决策', '数值膨胀失控', '系统人格化后抢主角戏'],
@@ -147,7 +145,7 @@ export const GENRES: Genre[] = [
     name: '规则怪谈',
     channel: '男频',
     archetypes: ['world', 'plot'],
-    venueFit: ['fanqie-m', 'qimao-m', 'qidian', 'zongheng'],
+    venueFit: ['fast-serial', 'long-arc', 'freeform'],
     contract: '违反规则会死，而规则本身是残缺的、有陷阱的。读者要的是解谜与活命。',
     musts: ['规则以清单形式明示', '规则之间存在冲突或陷阱', '死亡真实发生', '"规则的规则"预埋'],
     mines: ['规则前后不自洽', '主角靠运气活命而非推理', '第二卷无新规则层可揭'],
@@ -158,7 +156,7 @@ export const GENRES: Genre[] = [
     name: '无限流',
     channel: '男频',
     archetypes: ['world', 'plot', 'power'],
-    venueFit: ['qidian', 'zongheng'],
+    venueFit: ['long-arc', 'freeform'],
     contract: '副本轮转，主线在副本之外。读者要的是每个副本的新奇 ＋ 主线的深谜。',
     musts: ['副本进入与结算机制', '跨副本可积累的资本', '队友与背叛', '主神/幕后的谜'],
     mines: ['副本之间毫无关联，主线断裂', '队友工具人化', '结算规则不透明导致爽点不可预期'],
@@ -169,7 +167,7 @@ export const GENRES: Genre[] = [
     name: '玄幻修仙',
     channel: '男频',
     archetypes: ['power', 'world'],
-    venueFit: ['qidian', 'zongheng'],
+    venueFit: ['long-arc', 'freeform'],
     contract: '境界森严，资源稀缺，逆流而上。读者追的是长线的可预期跃迁。',
     musts: ['清晰的境界体系与资源门槛', '宗门/家族/势力格局', '功法与传承', '寿元与代价'],
     mines: ['境界体系断层或无天花板', '资源来路随手给', '前期把牌打光'],
@@ -180,7 +178,7 @@ export const GENRES: Genre[] = [
     name: '武侠',
     channel: '男频',
     archetypes: ['power', 'people', 'plot'],
-    venueFit: ['qidian', 'zongheng'],
+    venueFit: ['long-arc', 'freeform'],
     contract: '人情与恩怨的江湖，武功是手段不是目的。读者要的是分寸感与快意。',
     musts: ['门派/势力的人际网络', '恩怨的来龙去脉', '武功的招式质感', '江湖规矩与道义边界'],
     mines: ['武功数值化到失去质感', '恩怨动机单薄', '江湖没有规矩只有打斗'],
@@ -191,7 +189,7 @@ export const GENRES: Genre[] = [
     name: '历史权谋',
     channel: '男频',
     archetypes: ['plot', 'people'],
-    venueFit: ['qidian', 'zongheng'],
+    venueFit: ['long-arc', 'freeform'],
     contract: '在既定的历史约束里腾挪。读者要的是布局的精密与人心的算计。',
     musts: ['时代约束的真实感', '多方势力的利益结构', '信息差与情报线', '每一步都有代价'],
     mines: ['主角开挂碾压不需要算计', '配角智商为剧情服务', '史实细节硬伤'],
@@ -202,7 +200,7 @@ export const GENRES: Genre[] = [
     name: '科幻',
     channel: '男频',
     archetypes: ['world', 'plot'],
-    venueFit: ['qidian', 'zongheng'],
+    venueFit: ['long-arc', 'freeform'],
     contract: '一个设定推到底的世界。读者要的是逻辑的严密与尺度的震撼。',
     musts: ['核心设定的物理/社会后果推到底', '技术与人的关系', '尺度感', '设定驱动的伦理困境'],
     mines: ['技术名词堆砌但无推演', '设定与剧情脱节', '尺度写大了收不回来'],
@@ -213,7 +211,7 @@ export const GENRES: Genre[] = [
     name: '都市职场商战',
     channel: '男频',
     archetypes: ['plot', 'people', 'slice'],
-    venueFit: ['fanqie-m', 'qimao-m', 'qidian', 'zongheng'],
+    venueFit: ['fast-serial', 'long-arc', 'freeform'],
     contract: '规则内的博弈。读者要的是专业感与翻盘的解气。',
     musts: ['行业细节的可信度', '资源与人脉的具体流动', '对手的专业强度', '每次翻盘的可复盘性'],
     mines: ['商战靠嘴炮和巧合', '行业细节外行', '对手降智'],
@@ -224,7 +222,7 @@ export const GENRES: Genre[] = [
     name: '末世求生',
     channel: '男频',
     archetypes: ['world', 'power', 'slice'],
-    venueFit: ['fanqie-m', 'qimao-m'],
+    venueFit: ['fast-serial'],
     contract: '资源归零重新分配。读者要的是囤积、经营与秩序重建的踏实感。',
     musts: ['灾变规则明确', '物资的具体清单感', '人性的秩序考验', '安全区的建立与扩张'],
     mines: ['物资随手就有', '人性写成纯恶', '灾变规则中途改'],
@@ -235,7 +233,7 @@ export const GENRES: Genre[] = [
     name: '种田基建',
     channel: '双频',
     archetypes: ['slice', 'world'],
-    venueFit: ['fanqie-m', 'fanqie-f', 'qimao-m', 'qimao-f', 'qidian', 'qdmm', 'jjwxc'],
+    venueFit: ['fast-serial', 'long-arc', 'relationship-arc', 'freeform'],
     contract: '从无到有把日子过起来。读者要的是可见的积累与稳定的小满足。',
     musts: ['积累的可见刻度', '具体的生产/生活细节', '邻里与家人的关系网', '阶段性的经营目标'],
     mines: ['积累速度失真', '冲突全靠恶邻', '中段进入无目标的日常水章'],
@@ -246,7 +244,7 @@ export const GENRES: Genre[] = [
     name: '赘婿逆袭·战神归来',
     channel: '男频',
     archetypes: ['power', 'people'],
-    venueFit: ['fanqie-m', 'qimao-m'],
+    venueFit: ['fast-serial'],
     contract: '身份的巨大落差 ＋ 随时可兑现的真实力。读者要的是压抑与释放的高频循环。',
     musts: ['被轻视的具体处境', '隐藏身份的可信理由', '身份揭露的分层兑现', '见证者密度'],
     mines: ['憋屈过长', '身份揭露一次性用完', '打脸对象是无名路人'],
@@ -259,7 +257,7 @@ export const GENRES: Genre[] = [
     name: '现代言情',
     channel: '女频',
     archetypes: ['people', 'slice'],
-    venueFit: ['fanqie-f', 'qimao-f', 'qdmm', 'hongxiu', 'jjwxc'],
+    venueFit: ['relationship-arc'],
     contract: '两个成年人如何真正靠近。读者要的是被珍视的确定感与关系的进展。',
     musts: ['双方都有独立目标', '情感节拍清晰可追', '误解必须短且有信息基础', '第三方压力来自结构不是脸谱'],
     mines: ['误会流拖沓', '男主行为越界被美化', '女主为爱放弃事业线', '第三者靠降智推动'],
@@ -270,7 +268,7 @@ export const GENRES: Genre[] = [
     name: '娱乐圈',
     channel: '女频',
     archetypes: ['people', 'plot'],
-    venueFit: ['fanqie-f', 'qimao-f'],
+    venueFit: ['relationship-arc'],
     contract: '在一个全是表演的场里做真实的人。读者要的是被误解到被正名的全过程。',
     musts: ['舆论场的具体运作（热搜/通稿/粉丝）', '作品与业务能力的实证', '资源与人脉的流动', '打脸要在公开场合'],
     mines: ['业务能力靠旁白吹', '舆论反转靠巧合', '对家全员降智', '洗白过快失去张力'],
@@ -281,7 +279,7 @@ export const GENRES: Genre[] = [
     name: '宅斗宫斗',
     channel: '女频',
     archetypes: ['people', 'plot'],
-    venueFit: ['qdmm', 'hongxiu', 'jjwxc', 'fanqie-f', 'qimao-f'],
+    venueFit: ['relationship-arc'],
     contract: '在封闭的权力结构里活下去并向上走。读者要的是算计的精密与位次的攀升。',
     musts: ['清晰的位次与规矩', '每一步都有具体利益', '对手的合理动机', '信息与人脉的经营'],
     mines: ['靠现代思维碾压', '对手行为不合利益逻辑', '主角靠男性权威解决核心问题'],
@@ -292,7 +290,7 @@ export const GENRES: Genre[] = [
     name: '穿书快穿',
     channel: '女频',
     archetypes: ['plot', 'world'],
-    venueFit: ['fanqie-f', 'qimao-f'],
+    venueFit: ['relationship-arc'],
     contract: '知道剧本却要改写它。读者要的是信息差与命运反抗的双重快感。',
     musts: ['原剧情与现实的偏差机制', '改写的代价', '每个世界的独立闭环', '贯穿的主线目标'],
     mines: ['剧情知识万能', '世界之间无关联', '改写无代价'],
@@ -303,7 +301,7 @@ export const GENRES: Genre[] = [
     name: '重生复仇',
     channel: '女频',
     archetypes: ['plot', 'people'],
-    venueFit: ['fanqie-f', 'qimao-f'],
+    venueFit: ['relationship-arc'],
     contract: '带着答案回到题目里。读者要的是提前布局与逐个清算的解气。',
     musts: ['前世死因具体且不公', '重生点的选择有意义', '仇人梯队与清算顺序', '蝴蝶效应带来的失控'],
     mines: ['前世信息万能无失效', '复仇对象一次性解决', '重生后立刻无敌失去张力'],
@@ -314,7 +312,7 @@ export const GENRES: Genre[] = [
     name: '女强玄幻仙侠',
     channel: '女频',
     archetypes: ['power', 'world', 'people'],
-    venueFit: ['qdmm', 'hongxiu', 'jjwxc', 'fanqie-f', 'qimao-f'],
+    venueFit: ['relationship-arc'],
     contract: '力量与情感同时成立。读者要的是既能打也被爱。',
     musts: ['独立于感情的力量成长线', '境界与资源体系', '情感线与成长线互相供能', '女主的决断时刻'],
     mines: ['力量成长靠男主给予', '感情线打断成长节奏', '女主强只体现在嘴上'],
@@ -325,7 +323,7 @@ export const GENRES: Genre[] = [
     name: '年代文',
     channel: '女频',
     archetypes: ['slice', 'people'],
-    venueFit: ['fanqie-f', 'qimao-f'],
+    venueFit: ['relationship-arc'],
     contract: '在物质匮乏的年代把日子过明白。读者要的是时代质感与踏实的向上。',
     musts: ['年代细节的准确质感', '家庭与邻里的关系网', '物质积累的可见刻度', '时代约束下的选择'],
     mines: ['年代细节穿帮', '用现代观念直接碾压时代', '冲突全靠极品亲戚'],
@@ -336,7 +334,7 @@ export const GENRES: Genre[] = [
     name: '悬疑推理',
     channel: '双频',
     archetypes: ['plot', 'people'],
-    venueFit: ['qidian', 'qdmm', 'jjwxc', 'fanqie-m', 'fanqie-f', 'qimao-m', 'qimao-f'],
+    venueFit: ['fast-serial', 'long-arc', 'relationship-arc', 'freeform'],
     contract: '谜面公平、谜底意外。读者要的是与作者的智力对局。',
     musts: ['线索对读者公平可见', '每案有独立闭环', '主线谜题贯穿', '推理过程可复盘'],
     mines: ['靠隐瞒关键信息制造反转', '主角靠灵光一闪破案', '案件之间毫无主线关联'],
@@ -366,18 +364,18 @@ export interface BeatTemplate {
 }
 
 export function beatTemplate(venueId: VenueId, c: ChannelId): BeatTemplate {
-  const v = VENUE_MAP[venueId]
-  const fanqie = v ? OPERATORS_BIZ[v.operator] === '免费阅读 · 广告分成' : true
+  const v = resolveVenue(venueId)
+  const fast = v.pacing === 'fast'
   return {
-    perChapter: fanqie
-      ? '一个微爽点（进账／打脸／进展／信息增量，任一）＋ 一个强钩子'
+    perChapter: fast
+      ? '一个微爽点（收获／反转／进展／信息增量，任一）＋ 一个强钩子'
       : '一次实质推进 ＋ 中等以上强度的章末钩',
-    midBeat: fanqie ? '每 3 章一个中爽点，连续 ≥3 章无中爽即红线' : '每 2-3 章一个中爽点，最长空档不超过 8 章',
-    bigBeat: fanqie ? '每 20-30 章一个卷级大爽点' : '每卷末一个大高潮，卡在能拉数据的节点',
-    openWindow: fanqie ? '黄金三章，第 1 章前 300-500 字出钩子' : '前 5-8 章立住，但第 1 章仍须给出核心差异',
+    midBeat: fast ? '每 3 章一个中爽点，连续 ≥3 章无中爽即红线' : `每 2-3 章一个中爽点，最长空档不超过 ${v.maxBeatGap} 章`,
+    bigBeat: fast ? '每 20-30 章一个卷级大爽点' : '每卷末一个大高潮，形成完整阶段闭环',
+    openWindow: fast ? '黄金三章，第 1 章前 300-500 字出钩子' : '前 5-8 章立住，但第 1 章仍须给出核心差异',
     romance:
       c === '女频'
-        ? '情感线与事业线交替供能：每 5-8 章必须有一次关系状态的变化（靠近／退后／确认／裂痕），长期停滞即掉追读'
+        ? '情感线与事业线交替供能：每 5-8 章推进一次关系状态变化（靠近／退后／确认／裂痕），避免长期停滞'
         : '感情线全程不得挤压主线；单章感情戏占比不超过三成，且必须同时推进主线或人物',
   }
 }
